@@ -248,7 +248,7 @@ function LocationInput({
       ref={inputRef}
       type="text"
       className="flex-1 min-w-0 bg-transparent font-semibold px-1 py-1 rounded outline-none focus:bg-base-200 placeholder:font-normal placeholder:text-base-content/40"
-      placeholder="Ward + bed / ID"
+      placeholder="Patient location"
       value={card.location}
       onChange={e => updateCard(card.id, { location: e.target.value })}
       autoComplete="off"
