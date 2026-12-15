@@ -8,6 +8,7 @@ import {
   updateCard,
   type PatientCard,
 } from '../data/cards';
+import { requestCardFocus } from '../data/ui';
 import Modal from './Modal';
 
 export function BedDialog({
@@ -33,6 +34,8 @@ export function BedDialog({
       return;
     }
     setBed(card.id, bed);
+    // The card re-sorts by bed number; follow it to its new position
+    requestCardFocus(card.id);
     onClose();
   };
 
@@ -70,6 +73,7 @@ export function BedDialog({
               className="btn btn-ghost mr-auto"
               onClick={() => {
                 setBed(card.id, null);
+                requestCardFocus(card.id);
                 onClose();
               }}
             >
