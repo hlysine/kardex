@@ -14,9 +14,12 @@ import Modal from './Modal';
 export function BedDialog({
   card,
   onClose,
+  onSaved,
 }: {
   card: PatientCard;
   onClose: () => void;
+  /** Called after a bed number is saved (not on cancel or clear) */
+  onSaved?: () => void;
 }) {
   const [value, setValue] = useState(card.bed?.toString() ?? '');
   const bed = /^\d+$/.test(value.trim()) ? Number(value.trim()) : null;
@@ -29,14 +32,17 @@ export function BedDialog({
     );
 
   const save = () => {
-    if (bed === null || bed === card.bed) {
+    if (bed === null) {
       onClose();
       return;
     }
-    setBed(card.id, bed);
-    // The card re-sorts by bed number; follow it to its new position
-    requestCardFocus(card.id);
+    if (bed !== card.bed) {
+      setBed(card.id, bed);
+      // The card re-sorts by bed number; follow it to its new position
+      requestCardFocus(card.id);
+    }
     onClose();
+    onSaved?.();
   };
 
   return (

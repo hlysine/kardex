@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   FaBed,
   FaCalendarAlt,
@@ -420,6 +420,9 @@ export default memo(function PatientCard({
   const infoRef = useRef<HTMLTextAreaElement>(null);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [highlight, setHighlight] = useState(false);
+  // Bed dialog opened for a newly created card: continue to info afterwards
+  const [isNew, setIsNew] = useState(false);
+  const [focusInfo, setFocusInfo] = useState(false);
   const focus = useCardFocus();
 
   useEffect(() => {
@@ -428,11 +431,25 @@ export default memo(function PatientCard({
     ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     setHighlight(true);
     if (!focus.edit) return;
-    if (card.status === 'inhouse') setDialog('bed');
-    else if (card.status === 'consult')
+    if (card.status === 'inhouse') {
+      setIsNew(true);
+      setDialog('bed');
+    } else if (card.status === 'consult')
       locationRef.current?.focus({ preventScroll: true });
     else infoRef.current?.focus({ preventScroll: true });
   }, [focus, card.id, card.status]);
+
+  // Runs once the modal is gone (content behind an open modal is inert).
+  // Layout effect so it stays within the user's tap/keypress on mobile,
+  // which lets the on-screen keyboard open.
+  useLayoutEffect(() => {
+    if (!focusInfo || dialog !== null) return;
+    setFocusInfo(false);
+    const el = infoRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [focusInfo, dialog]);
 
   useEffect(() => {
     if (!highlight) return;
@@ -440,7 +457,10 @@ export default memo(function PatientCard({
     return () => clearTimeout(timer);
   }, [highlight]);
 
-  const close = () => setDialog(null);
+  const close = () => {
+    setDialog(null);
+    setIsNew(false);
+  };
   const { left, right } = getSwipes(card);
 
   return (
@@ -490,7 +510,13 @@ export default memo(function PatientCard({
           onClose={close}
         />
       )}
-      {dialog === 'bed' && <BedDialog card={card} onClose={close} />}
+      {dialog === 'bed' && (
+        <BedDialog
+          card={card}
+          onClose={close}
+          onSaved={isNew ? () => setFocusInfo(true) : undefined}
+        />
+      )}
       {dialog === 'dates' && <DatesDialog card={card} onClose={close} />}
       {dialog === 'consultTime' && (
         <ConsultTimeDialog card={card} onClose={close} />

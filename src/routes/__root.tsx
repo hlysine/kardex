@@ -14,12 +14,21 @@ import QuickTransferDialog from '../components/QuickTransferDialog';
 import { useSettings } from '../components/SettingsContext';
 import { cardsReady, purgeOldCards, useCards } from '../data/cards';
 import { cn } from '../utils/uiUtils';
-import { tabs } from './-tabs';
+import { tabs, type Tab } from './-tabs';
 
 function Dock() {
   const location = useRouterState({ select: state => state.location });
   const cards = useCards();
-  const consultCount = cards.filter(c => c.status === 'consult').length;
+  const counts: Partial<Record<Tab['to'], { n: number; className: string }>> = {
+    '/consults': {
+      n: cards.filter(c => c.status === 'consult').length,
+      className: 'badge-info',
+    },
+    '/inhouse': {
+      n: cards.filter(c => c.status === 'inhouse').length,
+      className: 'badge-primary',
+    },
+  };
 
   useEffect(() => {
     const tab = tabs.find(tab => location.pathname.startsWith(tab.to));
@@ -39,9 +48,14 @@ function Dock() {
         >
           <tab.icon className="size-5" />
           <span className="dock-label">{tab.name}</span>
-          {tab.to === '/consults' && consultCount > 0 && (
-            <span className="badge badge-xs badge-info absolute top-1 left-1/2 ml-2 tabular-nums">
-              {consultCount}
+          {(counts[tab.to]?.n ?? 0) > 0 && (
+            <span
+              className={cn(
+                'badge badge-xs absolute top-1 left-1/2 ml-2 tabular-nums',
+                counts[tab.to]?.className
+              )}
+            >
+              {counts[tab.to]?.n}
             </span>
           )}
         </MouseDownLink>
