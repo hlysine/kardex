@@ -3,8 +3,6 @@ import react from '@vitejs/plugin-react';
 import { TanStackRouterVite } from '@tanstack/router-plugin/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import tailwindcss from '@tailwindcss/vite';
-import { markdownIndex } from './scripts/markdownIndexPlugin';
-import { resolve } from 'path';
 
 const buildRef = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Hong_Kong',
@@ -21,39 +19,7 @@ const buildRef = new Intl.DateTimeFormat('en-GB', {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  build: {
-    rollupOptions: {
-      input: {
-        main: resolve(__dirname, 'index.html'),
-        admin: resolve(__dirname, 'admin/index.html'),
-      },
-    },
-    manifest: true,
-  },
-  optimizeDeps: {
-    exclude: ['decap-cms-app', 'decap-cms-core'],
-  },
   plugins: [
-    markdownIndex({
-      entries: [
-        {
-          folderPath: 'src/content/conditions',
-          output: 'src/routes/conditions/-list.gen.json',
-        },
-        {
-          folderPath: 'src/content/managements',
-          output: 'src/routes/managements/-list.gen.json',
-        },
-        {
-          folderPath: 'src/content/calc',
-          output: 'src/routes/calc/-list.gen.json',
-        },
-        {
-          folderPath: 'src/content/investigations',
-          output: 'src/routes/investigations/-list.gen.json',
-        },
-      ],
-    }),
     react({
       babel: {
         plugins: ['babel-plugin-react-compiler'],
@@ -66,10 +32,9 @@ export default defineConfig({
     }),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.ico', '*.svg', '*.png', 'assets/**/*'],
+      includeAssets: ['favicon.ico', '*.svg', '*.png'],
       workbox: {
-        maximumFileSizeToCacheInBytes: 50 * 1024 * 1024,
-        navigateFallbackDenylist: [/^\/admin/, /^\/\.vite/],
+        navigateFallbackDenylist: [/^\/\.vite/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -99,26 +64,12 @@ export default defineConfig({
               },
             },
           },
-          {
-            urlPattern: /^https:\/\/0xygaj8b07\.ufs\.sh\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'cdn-cache',
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24 * 365, // <== 365 days
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
         ],
       },
       manifest: {
-        name: 'Quick Med',
-        short_name: 'Quick Med',
-        description: 'Medicine quick reference',
+        name: 'Kardex',
+        short_name: 'Kardex',
+        description: 'ICU patient and bed status tracker',
         theme_color: '#414558',
         background_color: '#edeff7',
         orientation: 'portrait',

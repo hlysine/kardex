@@ -14,7 +14,6 @@
   "include": [
     "eslint.config.ts",
     "vite.config.ts",
-    "postcss.config.ts",
-    "scripts"
+    "postcss.config.ts"
   ]
 }

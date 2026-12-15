@@ -4,61 +4,91 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
+import { useEffect } from 'react';
+import { FaCog } from 'react-icons/fa';
 import PWAPrompt from '../components/PWAPrompt';
 import ThemeToggle from '../components/ThemeToggle';
-import { useEffect } from 'react';
 import MouseDownLink from '../components/MouseDownLink';
-import { dockTabs, tabs } from './-tabs';
+import UndoToast from '../components/UndoToast';
+import QuickTransferDialog from '../components/QuickTransferDialog';
 import { useSettings } from '../components/SettingsContext';
+import { cardsReady, purgeOldCards, useCards } from '../data/cards';
+import { cn } from '../utils/uiUtils';
+import { tabs } from './-tabs';
 
 function Dock() {
   const location = useRouterState({ select: state => state.location });
-  const [hiddenTabs] = useSettings('hiddenTabs');
+  const cards = useCards();
+  const consultCount = cards.filter(c => c.status === 'consult').length;
 
   useEffect(() => {
     const tab = tabs.find(tab => location.pathname.startsWith(tab.to));
-    if (tab) {
-      document.title = `Quick Med - ${tab.name}`;
-    }
+    document.title = tab ? `Kardex - ${tab.name}` : 'Kardex';
   }, [location]);
 
-  const visibleTabs = dockTabs.filter(tab => !hiddenTabs.includes(tab.to));
-
-  if (visibleTabs.length === 0) {
-    return null;
-  }
-
   return (
-    <div className="dock static hide-on-type">
-      {visibleTabs.map(tab => (
+    <div className="dock static">
+      {tabs.map(tab => (
         <MouseDownLink
           key={tab.name}
           to={tab.to}
-          className={location.pathname.startsWith(tab.to) ? 'dock-active' : ''}
+          className={cn(
+            location.pathname.startsWith(tab.to) && 'dock-active',
+            'relative'
+          )}
         >
-          <tab.icon />
+          <tab.icon className="size-5" />
           <span className="dock-label">{tab.name}</span>
+          {tab.to === '/consults' && consultCount > 0 && (
+            <span className="badge badge-xs badge-info absolute top-1 left-1/2 ml-2 tabular-nums">
+              {consultCount}
+            </span>
+          )}
         </MouseDownLink>
       ))}
     </div>
   );
 }
 
+function AutoPurge() {
+  const [purgeDays] = useSettings('purgeDays');
+  useEffect(() => {
+    if (purgeDays === null) return;
+    const purge = () => void cardsReady.then(() => purgeOldCards(purgeDays));
+    purge();
+    const interval = setInterval(purge, 60 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [purgeDays]);
+  return null;
+}
+
 export const Route = createRootRoute({
   component: () => (
     <div className="w-full h-full flex flex-col">
-      <nav className="navbar py-1 bg-base-300 shadow-sm justify-between hide-on-type">
+      <nav className="navbar min-h-0 py-1 bg-base-300 shadow-sm justify-between z-10">
         <MouseDownLink to="/" className="btn btn-ghost text-xl">
           <img src="/logo.svg" alt="Logo" className="h-8 mr-2" />
-          Quick Med
+          Kardex
         </MouseDownLink>
         <div className="flex gap-1 items-center">
           <PWAPrompt />
           <ThemeToggle />
+          <MouseDownLink
+            to="/settings"
+            className="btn btn-ghost btn-square"
+            aria-label="Settings"
+          >
+            <FaCog className="h-6 w-6" />
+          </MouseDownLink>
         </div>
       </nav>
-      <Outlet />
+      <main className="flex-1 relative flex flex-col min-h-0">
+        <Outlet />
+        <UndoToast />
+      </main>
       <Dock />
+      <QuickTransferDialog />
+      <AutoPurge />
       <TanStackRouterDevtools />
     </div>
   ),

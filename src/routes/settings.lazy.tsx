@@ -1,17 +1,14 @@
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { SiteSettings, useSettings } from '../components/SettingsContext';
-import { dockTabs } from './-tabs';
+import { tabs } from './-tabs';
 import { cn, isPWA } from '../utils/uiUtils';
-import { Suspense, use, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, use, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import StyledMarkdown from '../components/markdown/StyledMarkdown';
-import { QRCode } from 'react-qr-code';
-import {
-  buildImportLink,
-  getTransferApiBase,
-  uploadLocalData,
-  type TransferUpload,
-} from '../utils/quickTransfer';
+import Modal from '../components/Modal';
+import { getTransferApiBase } from '../utils/quickTransfer';
+import { deleteAllCards, useCards } from '../data/cards';
+import { openTransfer } from '../data/ui';
 
 async function cleanReload() {
   try {
@@ -36,25 +33,22 @@ function ChangelogText() {
 }
 
 function Changelog() {
+  const [open, setOpen] = useState(false);
   return (
     <div className="w-full flex flex-col">
-      <button
-        className="btn"
-        onClick={() =>
-          (
-            document.getElementById('changelog_modal') as HTMLDialogElement
-          ).showModal()
-        }
-      >
+      <button className="btn" onClick={() => setOpen(true)}>
         Open changelog
       </button>
-      <dialog id="changelog_modal" className="modal">
-        <div className="modal-box max-h-[90%]">
+      {open && (
+        <Modal onClose={() => setOpen(false)} className="max-h-[90%]">
           <div className="flex items-center w-full justify-between">
             <h3 className="font-bold text-lg">Changelog</h3>
-            <form method="dialog">
-              <button className="btn btn-sm btn-circle btn-ghost">✕</button>
-            </form>
+            <button
+              className="btn btn-sm btn-circle btn-ghost"
+              onClick={() => setOpen(false)}
+            >
+              ✕
+            </button>
           </div>
           <Suspense
             fallback={
@@ -63,11 +57,8 @@ function Changelog() {
           >
             <ChangelogText />
           </Suspense>
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button>close</button>
-        </form>
-      </dialog>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -95,16 +86,6 @@ function SettingsToggle({
   );
 }
 
-const STARTUP_PAGES: { to: SiteSettings['startupPage']; name: string }[] = [
-  { to: '/', name: 'Home page' },
-  { to: '/calc', name: 'Calculators' },
-  { to: '/conditions', name: 'Conditions' },
-  { to: '/investigations', name: 'Ix' },
-  { to: '/managements', name: 'Mx' },
-  { to: '/search', name: 'Search' },
-  { to: '/todo', name: 'Tasks' },
-];
-
 function StartupPageSelect() {
   const [startupPage, setStartupPage] = useSettings('startupPage');
   return (
@@ -117,9 +98,9 @@ function StartupPageSelect() {
           setStartupPage(e.target.value as SiteSettings['startupPage'])
         }
       >
-        {STARTUP_PAGES.map(page => (
-          <option key={page.to} value={page.to}>
-            {page.name}
+        {tabs.map(tab => (
+          <option key={tab.to} value={tab.to}>
+            {tab.name}
           </option>
         ))}
       </select>
@@ -127,207 +108,97 @@ function StartupPageSelect() {
   );
 }
 
-function DockTabToggles() {
-  const [hiddenTabs, setHiddenTabs] = useSettings('hiddenTabs');
+/** Optional positive integer setting; empty input = off */
+function NumberSetting({
+  settingsKey,
+  label,
+  description,
+  unit,
+}: {
+  settingsKey: 'bedCapacity' | 'purgeDays';
+  label: string;
+  description: string;
+  unit: string;
+}) {
+  const [value, setValue] = useSettings(settingsKey);
   return (
-    <div className="flex flex-col gap-2">
-      {dockTabs.map(tab => {
-        const visible = !hiddenTabs.includes(tab.to);
-        return (
-          <label
-            key={tab.to}
-            className="label inline-flex justify-between items-center"
-          >
-            <span className="text-base-content">{tab.name}</span>
-            <input
-              type="checkbox"
-              className="toggle"
-              checked={visible}
-              onChange={() =>
-                setHiddenTabs(
-                  visible
-                    ? [...hiddenTabs, tab.to]
-                    : hiddenTabs.filter(t => t !== tab.to)
-                )
-              }
-            />
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-function ClearBookmarks() {
-  const [bookmarks, setBookmarks] = useSettings('bookmarks');
-  return (
-    <div className="w-full flex flex-col">
-      <button
-        className={cn('btn', bookmarks.length === 0 && 'btn-disabled')}
-        onClick={() =>
-          (
-            document.getElementById('clearBookmarksModal') as HTMLDialogElement
-          ).showModal()
-        }
-      >
-        Clear bookmarks
-      </button>
-      {bookmarks.length === 0 && (
-        <p className="text-sm text-error mt-2">No bookmarks to clear.</p>
-      )}
-      <dialog id="clearBookmarksModal" className="modal">
-        <div className="modal-box">
-          <p>Are you sure you want to clear all bookmarks?</p>
-          <div className="modal-action">
-            <form method="dialog">
-              <button
-                className="btn btn-error"
-                onClick={() => setBookmarks([])}
-              >
-                Yes
-              </button>
-            </form>
-            <form method="dialog">
-              <button className="btn">No</button>
-            </form>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button>close</button>
-        </form>
-      </dialog>
+    <div className="flex flex-col gap-1">
+      <label className="label inline-flex justify-between items-center gap-4">
+        <span className="text-base-content">{label}</span>
+        <label className="input input-bordered w-40">
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            placeholder="Off"
+            value={value ?? ''}
+            onChange={e => {
+              const n = parseInt(e.target.value.replace(/\D/g, ''), 10);
+              setValue(Number.isNaN(n) || n <= 0 ? null : n);
+            }}
+          />
+          <span className="text-base-content/50 text-sm">{unit}</span>
+        </label>
+      </label>
+      <p className="text-sm text-base-content/60">{description}</p>
     </div>
   );
 }
 
 function QuickTransfer() {
   const configured = getTransferApiBase() !== '';
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [transfer, setTransfer] = useState<TransferUpload | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const upload = useCallback(async () => {
-    setUploading(true);
-    try {
-      setTransfer(await uploadLocalData());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed.');
-    } finally {
-      setUploading(false);
-    }
-  }, []);
-
-  // Data expires after 10 minutes, so re-upload every minute
-  // to keep the QR code pointing at a fresh ID.
-  useEffect(() => {
-    if (!transfer) return;
-    const interval = setInterval(() => void upload(), 60_000);
-    return () => clearInterval(interval);
-  }, [transfer, upload]);
-
-  const reset = useCallback(() => {
-    setTransfer(null);
-    setUploading(false);
-    setError(null);
-    setCopied(false);
-  }, []);
-
-  const copyLink = useCallback(async (link: string) => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard unavailable
-    }
-  }, []);
-
-  const link = transfer ? buildImportLink(transfer.id) : null;
-
   return (
     <div className="w-full flex flex-col">
       <button
         className={cn('btn', !configured && 'btn-disabled')}
-        onClick={() => dialogRef.current?.showModal()}
+        onClick={() => openTransfer()}
       >
         Quick transfer
       </button>
       <p className="text-sm text-error mt-2">
-        Transfer all data to another device by scanning a QR code.
+        Transfer patient cards to another device by scanning a QR code. Single
+        cards can be transferred from the card menu.
         {!configured && ' (Unavailable: transfer service not configured.)'}
       </p>
-      <dialog ref={dialogRef} className="modal" onClose={reset}>
-        <div className="modal-box flex flex-col gap-4">
-          <h3 className="font-bold text-lg">Quick transfer</h3>
-          {link && transfer ? (
-            <>
-              <div className="self-center bg-white p-2 rounded-box">
-                <QRCode value={link} size={220} />
-              </div>
-              <p className="text-sm">
-                Scan this code to import your data. Data expires at{' '}
-                {new Date(transfer.expiresAt).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </p>
-              {error && <p className="text-sm text-error">{error}</p>}
-              <button
-                type="button"
-                className="btn"
-                onClick={() => void copyLink(link)}
-              >
-                {copied ? 'Copied!' : 'Copy link'}
-              </button>
-              <form method="dialog">
-                <button className="btn w-full">Done</button>
-              </form>
-            </>
-          ) : uploading ? (
-            <span className="loading loading-spinner loading-lg self-center my-8" />
-          ) : (
-            <>
-              <p>
-                Your local data (settings and tasks) will be{' '}
-                <b>temporarily uploaded to a server</b> for transfer. The data
-                is only retained for <b>10 minutes</b>.
-              </p>
-              {error && <p className="text-sm text-error">{error}</p>}
-              <div className="modal-action">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => void upload()}
-                >
-                  Continue
-                </button>
-                <form method="dialog">
-                  <button className="btn">Cancel</button>
-                </form>
-              </div>
-            </>
-          )}
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button>close</button>
-        </form>
-      </dialog>
     </div>
   );
 }
 
-function SuggestEdits() {
+function DeleteAllData() {
+  const cards = useCards();
+  const [open, setOpen] = useState(false);
   return (
     <div className="w-full flex flex-col">
-      <a className="btn" href="/admin">
-        Suggest edits
-      </a>
-      <p className="text-sm text-error mt-2">
-        Your edits will be saved as public drafts and published after review.
-      </p>
+      <button
+        className={cn('btn btn-error btn-outline')}
+        disabled={cards.length === 0}
+        onClick={() => setOpen(true)}
+      >
+        Delete all patient data
+      </button>
+      {open && (
+        <Modal onClose={() => setOpen(false)}>
+          <p className="font-semibold">Delete all patient cards?</p>
+          <p className="text-sm text-base-content/60 mt-1">
+            {cards.length} card{cards.length !== 1 ? 's' : ''} in all tabs will
+            be permanently deleted from this device. This cannot be undone.
+          </p>
+          <div className="modal-action">
+            <button
+              className="btn btn-error"
+              onClick={() => {
+                deleteAllCards();
+                setOpen(false);
+              }}
+            >
+              Delete all
+            </button>
+            <button className="btn" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -352,8 +223,8 @@ function Settings() {
   } = useRegisterSW();
   return (
     <div className="flex-1 flex p-4 flex-col gap-2 w-full mt-2 max-w-250 self-center overflow-y-auto *:shrink-0">
-      <h1 className="text-4xl font-bold">Quick Med</h1>
-      <p className="text-xl">On-call helper</p>
+      <h1 className="text-4xl font-bold">Kardex</h1>
+      <p className="text-xl">ICU patient and bed status tracker</p>
       <p className="text-sm">
         Version {String(import.meta.env.VITE_PACKAGE_VERSION)}
       </p>
@@ -372,8 +243,9 @@ function Settings() {
       ) : (
         <p className="text-sm">- Up to date</p>
       )}
+      <p className="text-sm">- Patient data is stored on this device only.</p>
       <div className="divider" />
-      <div className="flex flex-col gap-8 w-full max-w-100 self-center">
+      <div className="flex flex-col gap-8 w-full max-w-100 self-center pb-8">
         <h2 className="text-2xl font-bold">Settings</h2>
         <SettingsToggle
           key="isDark"
@@ -381,13 +253,20 @@ function Settings() {
           label="Use Dark Mode"
         />
         <StartupPageSelect />
-        <div className="flex flex-col gap-2">
-          <h3 className="font-semibold">Dock tabs</h3>
-          <DockTabToggles />
-        </div>
-        <ClearBookmarks />
+        <NumberSetting
+          settingsKey="bedCapacity"
+          label="ICU bed capacity"
+          unit="beds"
+          description="Shows free beds in Overview. Leave empty to hide."
+        />
+        <NumberSetting
+          settingsKey="purgeDays"
+          label="Auto-delete after"
+          unit="days"
+          description="Automatically delete discharged and rejected cards older than this. Leave empty to keep them."
+        />
         <QuickTransfer />
-        <SuggestEdits />
+        <DeleteAllData />
         <ForceUpdate />
       </div>
     </div>

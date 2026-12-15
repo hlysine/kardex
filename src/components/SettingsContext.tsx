@@ -3,28 +3,14 @@ import { z } from 'zod';
 
 export const SiteSettingsSchema = z.object({
   isDark: z.boolean().default(false).catch(false),
-  hiddenTabs: z.array(z.string()).default([]).catch([]),
   startupPage: z
-    .enum([
-      '/',
-      '/calc',
-      '/conditions',
-      '/investigations',
-      '/managements',
-      '/search',
-      '/todo',
-    ])
-    .default('/')
-    .catch('/'),
-  bookmarks: z
-    .array(
-      z.object({
-        link: z.string(),
-        title: z.string(),
-      })
-    )
-    .default([])
-    .catch([]),
+    .enum(['/consults', '/inhouse', '/discharged', '/overview'])
+    .default('/inhouse')
+    .catch('/inhouse'),
+  /** Total number of ICU beds, used to show free beds in Overview */
+  bedCapacity: z.number().int().positive().nullable().default(null).catch(null),
+  /** Auto-delete discharged/rejected cards older than this many days */
+  purgeDays: z.number().int().positive().nullable().default(null).catch(null),
 });
 
 export type SiteSettings = z.infer<typeof SiteSettingsSchema>;
@@ -99,6 +85,9 @@ class SettingsStore {
   window.localStorage.removeItem('isDark');
   window.localStorage.removeItem('searchQuery');
   window.localStorage.removeItem('tab');
+  window.localStorage.removeItem('quickmed-todos');
+  window.localStorage.removeItem('todo-text');
+  window.localStorage.removeItem('todo-sort');
 })();
 
 const settingsStore = new SettingsStore();

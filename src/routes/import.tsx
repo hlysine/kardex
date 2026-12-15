@@ -1,6 +1,24 @@
-import { createFileRoute, useSearch } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  useNavigate,
+  useSearch,
+} from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { downloadLocalData, importLocalData } from '../utils/quickTransfer';
+import { StatusRoutes } from '../data/cards';
+import { requestCardFocus, setRejectedOpen, showToast } from '../data/ui';
+import { downloadData, importData } from '../utils/quickTransfer';
+import { settingsStore } from '../components/SettingsContext';
+
+// Shared across effect re-runs (StrictMode) so each transfer is imported once
+const imports = new Map<string, ReturnType<typeof importData>>();
+function importOnce(id: string) {
+  let p = imports.get(id);
+  if (!p) {
+    p = downloadData(id).then(importData);
+    imports.set(id, p);
+  }
+  return p;
+}
 
 interface ImportSearch {
   id: string;
@@ -8,6 +26,7 @@ interface ImportSearch {
 
 function ImportPage() {
   const { id } = useSearch({ from: '/import' });
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -18,10 +37,25 @@ function ImportPage() {
         return;
       }
       try {
-        const data = await downloadLocalData(id);
-        importLocalData(data);
-        // Full page refresh so the app reloads with the imported data
-        window.location.replace('/');
+        const { added, updated, cards } = await importOnce(id);
+        if (cancelled) return;
+        const skipped = cards.length - added - updated;
+        showToast(
+          `Imported ${added} new, ${updated} updated` +
+            (skipped > 0 ? `, ${skipped} unchanged` : '')
+        );
+        if (cards.length === 1) {
+          // Single card transfer: jump straight to it
+          const card = cards[0];
+          if (card.status === 'rejected') setRejectedOpen(true);
+          requestCardFocus(card.id);
+          await navigate({ to: StatusRoutes[card.status], replace: true });
+        } else {
+          await navigate({
+            to: settingsStore.get('startupPage'),
+            replace: true,
+          });
+        }
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : 'Failed to import data.');
@@ -32,7 +66,7 @@ function ImportPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, navigate]);
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-4 p-4 text-center">
