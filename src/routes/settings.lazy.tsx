@@ -51,9 +51,7 @@ function Changelog() {
             </button>
           </div>
           <Suspense
-            fallback={
-              <span className="skeleton block w-full max-w-100 h-screen my-4"></span>
-            }
+            fallback={<span className="skeleton block w-full h-32 my-4"></span>}
           >
             <ChangelogText />
           </Suspense>
