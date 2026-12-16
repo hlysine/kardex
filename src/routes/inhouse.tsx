@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useState } from 'react';
 import { FaBed } from 'react-icons/fa';
 import {
   addCard,
@@ -9,12 +10,14 @@ import {
 } from '../data/cards';
 import { requestCardFocus } from '../data/ui';
 import { AddCardButton, CardPage, EmptyState } from '../components/CardPage';
+import { BedDialog } from '../components/CardDialogs';
 import PatientCard from '../components/PatientCard';
 
 function InhousePage() {
   const cards = useCards();
   const inhouse = sortInhouse(cards.filter(c => c.status === 'inhouse'));
   const invalid = findInvalidBeds(inhouse);
+  const [adding, setAdding] = useState(false);
 
   return (
     <>
@@ -35,14 +38,24 @@ function InhousePage() {
           ))
         )}
       </CardPage>
-      <AddCardButton
-        label="Add patient"
-        onClick={() => {
-          const card = newCard('inhouse');
-          addCard(card);
-          requestCardFocus(card.id, true);
-        }}
-      />
+      <AddCardButton label="Add patient" onClick={() => setAdding(true)} />
+      {adding && (
+        // The card is only created when Save is pressed
+        <BedDialog
+          bed={null}
+          checkOccupied
+          onSave={bed => {
+            const card = newCard('inhouse', {
+              bed,
+              bedAssignedAt: bed === null ? null : Date.now(),
+            });
+            addCard(card);
+            // Scroll to the new card and start typing patient info
+            requestCardFocus(card.id, true);
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </>
   );
 }

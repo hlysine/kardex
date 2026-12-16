@@ -2,48 +2,42 @@ import { useState, type ReactNode } from 'react';
 import {
   getCards,
   icuDays,
-  setBed,
   toDateString,
   todayString,
   updateCard,
   type PatientCard,
 } from '../data/cards';
-import { requestCardFocus } from '../data/ui';
+import { cn } from '../utils/uiUtils';
 import Modal from './Modal';
 
+/**
+ * Bed number entry. Saving with an empty box means "no bed assigned".
+ * Nothing is changed unless Save is pressed.
+ */
 export function BedDialog({
-  card,
+  bed: initial,
+  cardId,
+  checkOccupied,
+  onSave,
   onClose,
-  onSaved,
 }: {
-  card: PatientCard;
+  bed: number | null;
+  /** Card being edited, excluded from the occupancy check */
+  cardId?: string;
+  /** Warn when the bed is taken by another in-house patient */
+  checkOccupied: boolean;
+  onSave: (bed: number | null) => void;
   onClose: () => void;
-  /** Called after a bed number is saved (not on cancel or clear) */
-  onSaved?: () => void;
 }) {
-  const [value, setValue] = useState(card.bed?.toString() ?? '');
+  const [value, setValue] = useState(initial?.toString() ?? '');
   const bed = /^\d+$/.test(value.trim()) ? Number(value.trim()) : null;
   const occupied =
+    checkOccupied &&
     bed !== null &&
-    card.status === 'inhouse' &&
-    bed !== card.bed &&
+    bed !== initial &&
     getCards().some(
-      c => c.id !== card.id && c.status === 'inhouse' && c.bed === bed
+      c => c.id !== cardId && c.status === 'inhouse' && c.bed === bed
     );
-
-  const save = () => {
-    if (bed === null) {
-      onClose();
-      return;
-    }
-    if (bed !== card.bed) {
-      setBed(card.id, bed);
-      // The card re-sorts by bed number; follow it to its new position
-      requestCardFocus(card.id);
-    }
-    onClose();
-    onSaved?.();
-  };
 
   return (
     <Modal onClose={onClose} className="max-w-xs">
@@ -51,7 +45,8 @@ export function BedDialog({
         className="flex flex-col gap-3"
         onSubmit={e => {
           e.preventDefault();
-          save();
+          onClose();
+          onSave(bed);
         }}
       >
         <h3 className="font-bold text-lg">Bed number</h3>
@@ -59,41 +54,31 @@ export function BedDialog({
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
-          className="input input-bordered w-full text-2xl font-bold text-center tabular-nums"
+          className="input input-bordered input-lg w-full text-3xl font-bold text-center tabular-nums"
+          placeholder="?"
           value={value}
           onChange={e => setValue(e.target.value.replace(/\D/g, ''))}
           autoFocus
           onFocus={e => e.currentTarget.select()}
           aria-label="Bed number"
         />
-        {occupied && (
-          <p className="text-sm text-warning">
-            Bed {bed} is occupied. The other patient will be flagged for
-            relocation.
-          </p>
-        )}
-        <div className="flex gap-2 justify-end">
-          {card.bed !== null && (
-            <button
-              type="button"
-              className="btn btn-ghost mr-auto"
-              onClick={() => {
-                setBed(card.id, null);
-                requestCardFocus(card.id);
-                onClose();
-              }}
-            >
-              Clear
-            </button>
+        <p
+          className={cn(
+            'text-sm',
+            occupied ? 'text-warning' : 'text-base-content/60'
           )}
+        >
+          {occupied
+            ? `Bed ${bed} is occupied. The other patient will be flagged for relocation.`
+            : bed === null
+              ? 'Leave empty if the bed is not known yet.'
+              : '\u00a0'}
+        </p>
+        <div className="flex gap-2 justify-end">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={bed === null}
-          >
+          <button type="submit" className="btn btn-primary">
             Save
           </button>
         </div>
@@ -248,14 +233,21 @@ export function MenuSheet({
   onClose: () => void;
 }) {
   return (
-    <Modal onClose={onClose} sheet className="p-2 pb-4 sm:max-w-xs">
-      <h3 className="font-bold px-4 py-2 truncate">{title}</h3>
-      <ul className="menu w-full p-0">
+    <Modal
+      onClose={onClose}
+      sheet
+      className="p-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-sm"
+    >
+      <h3 className="font-bold text-lg px-4 py-3 truncate">{title}</h3>
+      <ul className="menu menu-lg w-full p-0 gap-1">
         {items.map(item => (
           <li key={item.label}>
             <button
               type="button"
-              className={item.danger ? 'text-error' : undefined}
+              className={cn(
+                'py-3.5 gap-4 [&>svg]:size-5',
+                item.danger && 'text-error'
+              )}
               onClick={() => {
                 onClose();
                 item.onSelect();

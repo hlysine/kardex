@@ -241,7 +241,7 @@ function Settings() {
       ) : (
         <p className="text-sm">- Up to date</p>
       )}
-      <p className="text-sm">- Patient data is stored on this device only.</p>
+      <p className="text-sm">- Patient data is stored on this device only</p>
       <div className="divider" />
       <div className="flex flex-col gap-8 w-full max-w-100 self-center pb-8">
         <h2 className="text-2xl font-bold">Settings</h2>

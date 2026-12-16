@@ -10,21 +10,36 @@ import {
 } from '../data/cards';
 import { cn } from '../utils/uiUtils';
 
-function TaskRow({ cardId, task }: { cardId: string; task: Task }) {
+/**
+ * A single task: tap the checkbox to complete, tap the text to edit.
+ * Rows are at least 32px tall so adjacent tasks are easy to hit on mobile.
+ */
+export function TaskRow({
+  cardId,
+  task,
+  onToggle,
+}: {
+  cardId: string;
+  task: Task;
+  /** Override the default toggle (e.g. to show an undo toast) */
+  onToggle?: () => void;
+}) {
   const done = task.completedAt !== null;
   return (
-    <li className="flex items-center gap-1.5 group">
-      <input
-        type="checkbox"
-        className="checkbox checkbox-xs shrink-0"
-        checked={done}
-        onChange={() => toggleTask(cardId, task.id)}
-        aria-label="Complete task"
-      />
+    <li className="flex items-center min-h-8">
+      <label className="flex items-center justify-center h-8 w-9 shrink-0 cursor-pointer -ml-1">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={done}
+          onChange={() => (onToggle ? onToggle() : toggleTask(cardId, task.id))}
+          aria-label="Complete task"
+        />
+      </label>
       <input
         type="text"
         className={cn(
-          'flex-1 min-w-0 bg-transparent text-sm py-0.5 outline-none focus:bg-base-200 rounded px-1 -mx-1',
+          'flex-1 min-w-0 h-8 bg-transparent text-base outline-none focus:bg-base-200 rounded-field px-2',
           done && 'line-through opacity-50'
         )}
         value={task.text}
@@ -35,13 +50,14 @@ function TaskRow({ cardId, task }: { cardId: string; task: Task }) {
         onKeyDown={e => {
           if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
         }}
+        enterKeyHint="done"
         autoComplete="off"
         spellCheck={false}
         aria-label="Task"
       />
       <button
         type="button"
-        className="btn btn-ghost btn-xs btn-square text-base-content/30 hover:text-error shrink-0"
+        className="btn btn-ghost btn-square h-8 w-10 text-base-content/30 hover:text-error shrink-0 -mr-1"
         onClick={() => removeTask(cardId, task.id)}
         aria-label="Remove task"
       >
@@ -66,19 +82,26 @@ export default function TaskList({ card }: { card: PatientCard }) {
   };
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col px-1">
       {active.length > 0 && (
-        <ul className="flex flex-col">
+        <ul className="flex flex-col divide-y divide-base-200">
           {active.map(task => (
             <TaskRow key={task.id} cardId={card.id} task={task} />
           ))}
         </ul>
       )}
-      <div className="flex items-center gap-1.5 text-base-content/40 focus-within:text-base-content">
-        <FaPlus className="w-3 h-3 mx-0.5 shrink-0" />
+      <div
+        className={cn(
+          'flex items-center min-h-8 text-base-content/40 focus-within:text-base-content',
+          active.length > 0 && 'border-t border-base-200'
+        )}
+      >
+        <span className="flex items-center justify-center w-9 shrink-0 -ml-1">
+          <FaPlus className="w-3.5 h-3.5" />
+        </span>
         <input
           type="text"
-          className="flex-1 min-w-0 bg-transparent text-sm py-0.5 outline-none placeholder:text-base-content/40"
+          className="flex-1 min-w-0 h-8 bg-transparent text-base outline-none px-2 placeholder:text-base-content/40"
           placeholder="Add task"
           value={text}
           onChange={e => setText(e.target.value)}
@@ -95,18 +118,21 @@ export default function TaskList({ card }: { card: PatientCard }) {
         <>
           <button
             type="button"
-            className="flex items-center gap-1 text-xs text-base-content/50 self-start py-0.5"
+            className="flex items-center gap-2 text-sm text-base-content/50 self-start h-9 pr-3"
             onClick={() => setShowDone(!showDone)}
+            aria-expanded={showDone}
           >
-            {showDone ? (
-              <FaChevronDown className="w-2.5 h-2.5" />
-            ) : (
-              <FaChevronRight className="w-2.5 h-2.5" />
-            )}
+            <span className="flex items-center justify-center w-7">
+              {showDone ? (
+                <FaChevronDown className="w-3 h-3" />
+              ) : (
+                <FaChevronRight className="w-3 h-3" />
+              )}
+            </span>
             {done.length} completed
           </button>
           {showDone && (
-            <ul className="flex flex-col">
+            <ul className="flex flex-col divide-y divide-base-200">
               {done.map(task => (
                 <TaskRow key={task.id} cardId={card.id} task={task} />
               ))}

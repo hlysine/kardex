@@ -19,6 +19,7 @@ import {
   Dispositions,
   formatAgo,
   formatDate,
+  setBed,
   toDateString,
   updateCard,
   type PatientCard as Card,
@@ -27,6 +28,7 @@ import * as actions from '../data/cardActions';
 import {
   clearCardFocus,
   openTransfer,
+  requestCardFocus,
   useCardFocus,
   useMinute,
 } from '../data/ui';
@@ -188,12 +190,14 @@ function BedButton({
     <button
       type="button"
       className={cn(
-        'btn btn-sm px-2 gap-1 font-bold tabular-nums min-w-16',
+        'btn h-9 px-2.5 gap-1.5 text-base font-extrabold tabular-nums min-w-18 shrink-0',
         card.bed === null
           ? 'btn-warning'
           : invalid
-            ? 'btn-error btn-outline'
-            : 'btn-neutral'
+            ? 'btn-error btn-outline border-2'
+            : card.status === 'discharged'
+              ? 'btn-primary btn-soft'
+              : 'btn-primary'
       )}
       onClick={onClick}
       title={invalid ? 'Bed taken by another patient' : 'Change bed'}
@@ -210,7 +214,7 @@ function DaysButton({ card, onClick }: { card: Card; onClick: () => void }) {
   return (
     <button
       type="button"
-      className="btn btn-sm btn-ghost px-2 tabular-nums font-semibold"
+      className="btn h-9 btn-ghost px-2 tabular-nums font-semibold shrink-0"
       onClick={onClick}
       title={
         card.admissionDate
@@ -227,7 +231,7 @@ function MenuButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="btn btn-sm btn-ghost btn-square shrink-0"
+      className="btn h-9 w-9 btn-ghost btn-square shrink-0 -mr-0.5"
       onClick={onClick}
       aria-label="Card options"
     >
@@ -277,7 +281,7 @@ function Header({
           <LocationInput card={card} inputRef={locationRef} />
           <button
             type="button"
-            className="btn btn-xs btn-ghost text-base-content/50 font-normal shrink-0"
+            className="btn btn-sm btn-ghost text-base-content/50 font-normal shrink-0"
             onClick={() => open('consultTime')}
             title="Consult received"
           >
@@ -306,10 +310,17 @@ function Header({
               onClick={() => open('bed')}
             />
             <DaysButton card={card} onClick={() => open('dates')} />
-            <label className="flex items-center gap-1.5 text-xs ml-auto px-1 cursor-pointer select-none">
+            <label
+              className={cn(
+                'flex items-center gap-1.5 text-[13px] ml-auto pl-1.5 pr-2.5 h-9 rounded-field cursor-pointer select-none shrink-0',
+                card.plannedDischarge
+                  ? 'bg-warning/15 font-semibold'
+                  : 'text-base-content/70'
+              )}
+            >
               <input
                 type="checkbox"
-                className="checkbox checkbox-xs checkbox-warning"
+                className="checkbox checkbox-sm checkbox-warning"
                 checked={card.plannedDischarge}
                 onChange={e =>
                   updateCard(card.id, { plannedDischarge: e.target.checked })
@@ -320,7 +331,7 @@ function Header({
             {card.pinned && (
               <button
                 type="button"
-                className="btn btn-sm btn-ghost btn-square text-primary"
+                className="btn h-9 w-9 btn-ghost btn-square text-primary shrink-0"
                 onClick={() => updateCard(card.id, { pinned: false })}
                 aria-label="Unpin"
                 title="Unpin"
@@ -328,6 +339,10 @@ function Header({
                 <FaThumbtack />
               </button>
             )}
+            <span
+              className="w-px h-5 bg-base-300 mx-0.5 shrink-0"
+              aria-hidden
+            />
             <MenuButton onClick={() => open('menu')} />
           </div>
           {invalidBed && (
@@ -363,7 +378,7 @@ function DispositionRow({ card }: { card: Card }) {
           key={d}
           type="button"
           className={cn(
-            'btn btn-xs join-item flex-1 font-normal',
+            'btn btn-sm join-item flex-1 font-normal',
             card.disposition === d
               ? d === 'death'
                 ? 'btn-neutral'
@@ -420,36 +435,22 @@ export default memo(function PatientCard({
   const infoRef = useRef<HTMLTextAreaElement>(null);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [highlight, setHighlight] = useState(false);
-  // Bed dialog opened for a newly created card: continue to info afterwards
-  const [isNew, setIsNew] = useState(false);
-  const [focusInfo, setFocusInfo] = useState(false);
   const focus = useCardFocus();
 
-  useEffect(() => {
+  // Layout effect so focusing stays within the user's tap/keypress that
+  // created the card, which lets the on-screen keyboard open on mobile.
+  useLayoutEffect(() => {
     if (focus?.id !== card.id) return;
     clearCardFocus();
     ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     setHighlight(true);
     if (!focus.edit) return;
-    if (card.status === 'inhouse') {
-      setIsNew(true);
-      setDialog('bed');
-    } else if (card.status === 'consult')
-      locationRef.current?.focus({ preventScroll: true });
-    else infoRef.current?.focus({ preventScroll: true });
-  }, [focus, card.id, card.status]);
-
-  // Runs once the modal is gone (content behind an open modal is inert).
-  // Layout effect so it stays within the user's tap/keypress on mobile,
-  // which lets the on-screen keyboard open.
-  useLayoutEffect(() => {
-    if (!focusInfo || dialog !== null) return;
-    setFocusInfo(false);
-    const el = infoRef.current;
+    const el =
+      card.status === 'consult' ? locationRef.current : infoRef.current;
     if (!el) return;
     el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
-  }, [focusInfo, dialog]);
+  }, [focus, card.id, card.status]);
 
   useEffect(() => {
     if (!highlight) return;
@@ -457,10 +458,7 @@ export default memo(function PatientCard({
     return () => clearTimeout(timer);
   }, [highlight]);
 
-  const close = () => {
-    setDialog(null);
-    setIsNew(false);
-  };
+  const close = () => setDialog(null);
   const { left, right } = getSwipes(card);
 
   return (
@@ -475,7 +473,7 @@ export default memo(function PatientCard({
       <Swipeable left={left} right={right}>
         <div
           className={cn(
-            'bg-base-100 rounded-box border border-base-300 shadow-sm p-1.5 flex flex-col gap-1',
+            'bg-base-100 rounded-box border border-base-300 shadow-sm p-2 flex flex-col gap-1.5',
             card.status === 'rejected' && 'opacity-70',
             card.status === 'inhouse' &&
               card.plannedDischarge &&
@@ -490,7 +488,7 @@ export default memo(function PatientCard({
           />
           <AutoTextarea
             ref={infoRef}
-            className="w-full bg-base-200/60 rounded px-2 py-1 text-sm leading-snug outline-none focus:bg-base-200 placeholder:text-base-content/40"
+            className="w-full bg-base-200/60 rounded px-2 py-1.5 text-sm leading-snug outline-none focus:bg-base-200 placeholder:text-base-content/40"
             placeholder="Patient info"
             value={card.info}
             onChange={e => updateCard(card.id, { info: e.target.value })}
@@ -498,9 +496,7 @@ export default memo(function PatientCard({
             aria-label="Patient info"
           />
           {card.status === 'discharged' && <DispositionRow card={card} />}
-          <div className="px-1">
-            <TaskList card={card} />
-          </div>
+          <TaskList card={card} />
         </div>
       </Swipeable>
       {dialog === 'menu' && (
@@ -512,9 +508,16 @@ export default memo(function PatientCard({
       )}
       {dialog === 'bed' && (
         <BedDialog
-          card={card}
+          bed={card.bed}
+          cardId={card.id}
+          checkOccupied={card.status === 'inhouse'}
+          onSave={bed => {
+            if (bed === card.bed) return;
+            setBed(card.id, bed);
+            // The card re-sorts by bed number; follow it to its new position
+            requestCardFocus(card.id);
+          }}
           onClose={close}
-          onSaved={isNew ? () => setFocusInfo(true) : undefined}
         />
       )}
       {dialog === 'dates' && <DatesDialog card={card} onClose={close} />}

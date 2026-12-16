@@ -17,6 +17,7 @@ import { requestCardFocus, setRejectedOpen, showToast } from '../data/ui';
 import { useSettings } from '../components/SettingsContext';
 import { CardPage, EmptyState } from '../components/CardPage';
 import { cn } from '../utils/uiUtils';
+import { TaskRow } from '../components/TaskList';
 
 function Term({
   value,
@@ -94,41 +95,43 @@ function TaskGroup({ card }: { card: PatientCard }) {
   };
 
   return (
-    <li className="bg-base-100 rounded-box border border-base-300 shadow-sm p-1.5">
+    <li className="bg-base-100 rounded-box border border-base-300 shadow-sm p-2">
       <button
         type="button"
-        className="flex items-center gap-2 w-full text-left px-1 py-0.5 rounded hover:bg-base-200"
+        className="flex items-center gap-2 w-full text-left px-1 h-10 rounded-field hover:bg-base-200"
         onClick={jump}
       >
-        <span className="font-bold shrink-0">{cardLabel(card)}</span>
-        <span className="badge badge-xs badge-ghost shrink-0">
+        <span
+          className={cn(
+            'font-extrabold text-lg shrink-0',
+            (card.status === 'inhouse' || card.status === 'discharged') &&
+              card.bed !== null &&
+              'text-primary'
+          )}
+        >
+          {cardLabel(card)}
+        </span>
+        <span className="badge badge-sm badge-ghost shrink-0">
           {StatusLabels[card.status]}
         </span>
-        <span className="text-xs text-base-content/50 truncate flex-1">
+        <span className="text-sm text-base-content/50 truncate flex-1">
           {snippet}
         </span>
         <FaArrowRight className="shrink-0 text-base-content/50" />
       </button>
-      <ul className="flex flex-col px-1">
+      <ul className="flex flex-col divide-y divide-base-200 px-1">
         {tasks.map(task => (
-          <li key={task.id}>
-            <label className="flex items-start gap-2 py-0.5 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-xs mt-0.5"
-                checked={false}
-                onChange={() => {
-                  toggleTask(card.id, task.id);
-                  showToast(`Completed "${task.text}"`, () =>
-                    toggleTask(card.id, task.id)
-                  );
-                }}
-              />
-              <span className="text-sm leading-snug wrap-break-word min-w-0">
-                {task.text}
-              </span>
-            </label>
-          </li>
+          <TaskRow
+            key={task.id}
+            cardId={card.id}
+            task={task}
+            onToggle={() => {
+              toggleTask(card.id, task.id);
+              showToast(`Completed "${task.text}"`, () =>
+                toggleTask(card.id, task.id)
+              );
+            }}
+          />
         ))}
       </ul>
     </li>
