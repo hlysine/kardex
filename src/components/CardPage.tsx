@@ -111,7 +111,7 @@ export function PageTitle({
   subtitle?: string;
 }) {
   return (
-    <header className="h-[18svh] min-h-24 flex flex-col justify-end px-2 pb-1">
+    <header className="h-[30svh] min-h-24 flex flex-col justify-end px-2 pb-1">
       <h1 className="text-3xl font-bold">{title}</h1>
       {subtitle && (
         <p className="text-sm text-base-content/60 tabular-nums">{subtitle}</p>

@@ -30,6 +30,7 @@ const SCROLL_GAP = 8;
 function InhousePage() {
   const cards = useCards();
   const [capacity] = useSettings('bedCapacity');
+  const [showBedMap] = useSettings('showBedMap');
   const inhouse = sortInhouse(cards.filter(c => c.status === 'inhouse'));
   const invalid = findInvalidBeds(inhouse);
   const slots = buildBedSlots(inhouse, capacity);
@@ -52,12 +53,12 @@ function InhousePage() {
     const list = scrollRef.current;
     const el = document.getElementById(`card-${id}`);
     const strip = list?.querySelector<HTMLElement>('[data-bedmap]');
-    if (!list || !el || !strip) return;
+    if (!list || !el) return;
     // Where the card would sit if the strip is stuck at the top
     list.scrollTop +=
       el.getBoundingClientRect().top -
       list.getBoundingClientRect().top -
-      strip.offsetHeight -
+      (strip?.offsetHeight ?? 0) -
       SCROLL_GAP;
   };
 
@@ -113,11 +114,15 @@ function InhousePage() {
         safeTop
         scrollRef={scrollRef}
         onInteract={() => mapRef.current?.close()}
-        pull={{
-          start: (y, t) => mapRef.current?.pullStart(y, t),
-          move: (y, t) => mapRef.current?.pullMove(y, t),
-          end: () => mapRef.current?.pullEnd(),
-        }}
+        pull={
+          showBedMap
+            ? {
+                start: (y, t) => mapRef.current?.pullStart(y, t),
+                move: (y, t) => mapRef.current?.pullMove(y, t),
+                end: () => mapRef.current?.pullEnd(),
+              }
+            : undefined
+        }
         onScroll={measure}
       >
         <PageTitle
@@ -127,25 +132,30 @@ function InhousePage() {
             (planned > 0 ? ` · ${planned} planned D/C` : '')
           }
         />
-        <BedMap
-          slots={slots}
-          unassigned={unassigned}
-          capacity={capacity}
-          visibleBeds={visibleBeds}
-          stuck={stuck}
-          controlRef={mapRef}
-          onScrub={scrub}
-          onJump={(card: Card) => {
-            scrollToCard(card.id);
-            requestCardFocus(card.id);
-          }}
-          onAdd={bed => addInhousePatient(bed, true)}
-        />
+        {showBedMap && (
+          <BedMap
+            slots={slots}
+            unassigned={unassigned}
+            capacity={capacity}
+            visibleBeds={visibleBeds}
+            stuck={stuck}
+            controlRef={mapRef}
+            onScrub={scrub}
+            onJump={(card: Card) => {
+              scrollToCard(card.id);
+              requestCardFocus(card.id);
+            }}
+            onAdd={bed => addInhousePatient(bed, true)}
+          />
+        )}
         {inhouse.length === 0 ? (
           <EmptyState
             icon={<FaBed />}
             title="No patients in ICU"
-            hint="Swipe right on a card to discharge. Pull down to see the bed map."
+            hint={
+              'Swipe right on a card to discharge.' +
+              (showBedMap ? ' Pull down to see the bed map.' : '')
+            }
           />
         ) : (
           inhouse.map(card => (

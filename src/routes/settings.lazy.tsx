@@ -249,6 +249,11 @@ function Settings() {
           label="Use Dark Mode"
         />
         <StartupPageSelect />
+        <SettingsToggle
+          key="showBedMap"
+          settingsKey="showBedMap"
+          label="Show bed row in In-house"
+        />
         <NumberSetting
           settingsKey="bedCapacity"
           label="ICU bed capacity"

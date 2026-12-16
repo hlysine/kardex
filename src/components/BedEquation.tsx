@@ -57,7 +57,7 @@ function Operator({
 
 /**
  * Bed status as an equation:
- * in-house − planned discharges + consults = beds needed
+ * in-house − planned discharges + consults = beds needed (of capacity)
  */
 export default function BedEquation({
   compact = false,
@@ -70,45 +70,32 @@ export default function BedEquation({
   const planned = inhouse.filter(c => c.plannedDischarge).length;
   const consults = cards.filter(c => c.status === 'consult').length;
   const total = inhouse.length - planned + consults;
-  const free = capacity !== null ? capacity - total : null;
+  const over = capacity !== null && total > capacity;
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-start justify-between gap-1">
-        <Term compact={compact} value={inhouse.length} label="In-house" />
-        <Operator compact={compact}>−</Operator>
-        <Term
-          compact={compact}
-          value={planned}
-          label="Planned D/C"
-          className="text-warning"
-        />
-        <Operator compact={compact}>+</Operator>
-        <Term
-          compact={compact}
-          value={consults}
-          label="Consults"
-          className="text-info"
-        />
-        <Operator compact={compact}>=</Operator>
-        <Term
-          compact={compact}
-          value={total}
-          label="Beds needed"
-          className="text-primary"
-        />
-      </div>
-      {capacity !== null && free !== null && (
-        <p
-          className={cn(
-            'text-sm text-center',
-            free < 0 ? 'text-error font-semibold' : 'text-base-content/70'
-          )}
-        >
-          {total} / {capacity} beds ·{' '}
-          {free >= 0 ? `${free} free` : `${-free} over capacity`}
-        </p>
-      )}
+    <div className="flex items-start justify-between gap-1">
+      <Term compact={compact} value={inhouse.length} label="In-house" />
+      <Operator compact={compact}>−</Operator>
+      <Term
+        compact={compact}
+        value={planned}
+        label="Planned D/C"
+        className="text-warning"
+      />
+      <Operator compact={compact}>+</Operator>
+      <Term
+        compact={compact}
+        value={consults}
+        label="Consults"
+        className="text-info"
+      />
+      <Operator compact={compact}>=</Operator>
+      <Term
+        compact={compact}
+        value={total}
+        label={capacity === null ? 'Beds needed' : `of ${capacity} beds`}
+        className={over ? 'text-error' : 'text-primary'}
+      />
     </div>
   );
 }

@@ -7,6 +7,8 @@ export const SiteSettingsSchema = z.object({
     .enum(['/consults', '/inhouse', '/discharged', '/overview'])
     .default('/inhouse')
     .catch('/inhouse'),
+  /** Show the bed row / map at the top of In-house */
+  showBedMap: z.boolean().default(true).catch(true),
   /** Total number of ICU beds, used to show free beds in Overview */
   bedCapacity: z.number().int().positive().nullable().default(null).catch(null),
   /** Auto-delete discharged/rejected cards older than this many days */

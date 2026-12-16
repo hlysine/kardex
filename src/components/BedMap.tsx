@@ -487,8 +487,11 @@ export default function BedMap({
       data-bedmap
       data-expanded="0"
       className={cn(
-        'group sticky top-0 z-30 -mx-2 select-none bg-base-300 transition-shadow',
-        stuck ? 'shadow-md' : 'shadow-sm'
+        'group sticky top-0 z-30 -mx-2 select-none transition-[background-color,box-shadow]',
+        // Blends into the page under the title; solid once stuck or opened
+        stuck
+          ? 'bg-base-300 shadow-md'
+          : 'bg-transparent data-[expanded=1]:bg-base-300'
       )}
     >
       <div className="w-full max-w-250 mx-auto">
