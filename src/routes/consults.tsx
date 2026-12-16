@@ -8,7 +8,12 @@ import {
   useCards,
 } from '../data/cards';
 import { requestCardFocus, setRejectedOpen, useRejectedOpen } from '../data/ui';
-import { AddCardButton, CardPage, EmptyState } from '../components/CardPage';
+import {
+  AddCardButton,
+  CardPage,
+  EmptyState,
+  PageTitle,
+} from '../components/CardPage';
 import PatientCard from '../components/PatientCard';
 
 function ConsultsPage() {
@@ -19,7 +24,14 @@ function ConsultsPage() {
 
   return (
     <>
-      <CardPage>
+      <CardPage safeTop>
+        <PageTitle
+          title="Consults"
+          subtitle={
+            `${consults.length} pending` +
+            (rejected.length > 0 ? ` · ${rejected.length} rejected` : '')
+          }
+        />
         {consults.length === 0 ? (
           <EmptyState
             icon={<FaUserMd />}

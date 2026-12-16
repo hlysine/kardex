@@ -1,4 +1,5 @@
 import {
+  addCard,
   admitConsult,
   cardLabel,
   deleteCard,
@@ -7,9 +8,10 @@ import {
   readmitPatient,
   rejectConsult,
   restoreConsult,
+  newCard,
   type PatientCard,
 } from './cards';
-import { showToast } from './ui';
+import { requestCardFocus, showToast } from './ui';
 
 function withUndo(
   id: string,
@@ -38,3 +40,18 @@ export const readmit = (id: string) =>
 
 export const remove = (id: string) =>
   withUndo(id, deleteCard, c => `Deleted ${cardLabel(c)}`);
+
+/**
+ * Creates an in-house patient, then scrolls to it and focuses patient info.
+ * With undo, shows an undo toast (for one-tap creation from the bed map).
+ */
+export function addInhousePatient(bed: number | null, undo = false) {
+  const card = newCard('inhouse', {
+    bed,
+    bedAssignedAt: bed === null ? null : Date.now(),
+  });
+  addCard(card);
+  requestCardFocus(card.id, true);
+  if (undo) showToast(`Added ${cardLabel(card)}`, () => deleteCard(card.id));
+  return card;
+}

@@ -102,6 +102,18 @@ export function useRejectedOpen() {
   return useStore(rejectedOpenStore);
 }
 
+// ── Overview bed map ──────────────────────────────────────────────────────────
+
+const overviewMapStore = createStore(false);
+
+export function setOverviewMapOpen(open: boolean) {
+  overviewMapStore.set(open);
+}
+
+export function useOverviewMapOpen() {
+  return useStore(overviewMapStore);
+}
+
 // ── Quick transfer dialog ─────────────────────────────────────────────────────
 
 /** cardIds = null: choose tabs to transfer; otherwise transfer those cards */

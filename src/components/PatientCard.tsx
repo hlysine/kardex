@@ -465,6 +465,7 @@ export default memo(function PatientCard({
     <div
       ref={ref}
       id={`card-${card.id}`}
+      data-bed={card.bed ?? undefined}
       className={cn(
         'rounded-box transition-shadow duration-300 scroll-my-4',
         highlight && 'ring-2 ring-primary ring-offset-2 ring-offset-base-200'

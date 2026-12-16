@@ -2,7 +2,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { FaDoorOpen } from 'react-icons/fa';
 import { addCard, newCard, sortDischarged, useCards } from '../data/cards';
 import { requestCardFocus } from '../data/ui';
-import { AddCardButton, CardPage, EmptyState } from '../components/CardPage';
+import {
+  AddCardButton,
+  CardPage,
+  EmptyState,
+  PageTitle,
+} from '../components/CardPage';
 import PatientCard from '../components/PatientCard';
 
 function DischargedPage() {
@@ -13,7 +18,11 @@ function DischargedPage() {
 
   return (
     <>
-      <CardPage>
+      <CardPage safeTop>
+        <PageTitle
+          title="Discharged"
+          subtitle={`${discharged.length} patient${discharged.length === 1 ? '' : 's'}`}
+        />
         {discharged.length === 0 ? (
           <EmptyState
             icon={<FaDoorOpen />}

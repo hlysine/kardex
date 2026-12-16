@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { FaArrowRight, FaCheckDouble } from 'react-icons/fa';
+import { FaArrowRight, FaCheckDouble, FaChevronDown } from 'react-icons/fa';
 import {
   cardLabel,
   cardSnippet,
@@ -13,71 +13,64 @@ import {
   useCards,
   type PatientCard,
 } from '../data/cards';
-import { requestCardFocus, setRejectedOpen, showToast } from '../data/ui';
+import {
+  requestCardFocus,
+  setOverviewMapOpen,
+  setRejectedOpen,
+  showToast,
+  useOverviewMapOpen,
+} from '../data/ui';
+import { addInhousePatient } from '../data/cardActions';
+import BedEquation from '../components/BedEquation';
+import { BedGrid, buildBedSlots } from '../components/BedMap';
 import { useSettings } from '../components/SettingsContext';
 import { CardPage, EmptyState } from '../components/CardPage';
 import { cn } from '../utils/uiUtils';
 import { TaskRow } from '../components/TaskList';
 
-function Term({
-  value,
-  label,
-  className,
-}: {
-  value: number;
-  label: string;
-  className?: string;
-}) {
-  return (
-    <div className="flex flex-col items-center min-w-0">
-      <span className={cn('text-3xl font-bold tabular-nums', className)}>
-        {value}
-      </span>
-      <span className="text-xs text-base-content/60 text-center leading-tight">
-        {label}
-      </span>
-    </div>
-  );
-}
-
-function Operator({ children }: { children: string }) {
-  return (
-    <span className="text-2xl text-base-content/40 self-start leading-9">
-      {children}
-    </span>
-  );
-}
-
 function BedStatus({ cards }: { cards: PatientCard[] }) {
+  const navigate = useNavigate();
   const [capacity] = useSettings('bedCapacity');
-  const inhouse = cards.filter(c => c.status === 'inhouse');
-  const planned = inhouse.filter(c => c.plannedDischarge).length;
-  const consults = cards.filter(c => c.status === 'consult').length;
-  const total = inhouse.length - planned + consults;
-  const free = capacity !== null ? capacity - total : null;
+  const open = useOverviewMapOpen();
+  const inhouse = sortInhouse(cards.filter(c => c.status === 'inhouse'));
 
   return (
-    <div className="bg-base-100 rounded-box border border-base-300 shadow-sm p-3 flex flex-col gap-2">
-      <h2 className="font-semibold text-sm text-base-content/70">Bed status</h2>
-      <div className="flex items-start justify-between gap-1">
-        <Term value={inhouse.length} label="In-house" />
-        <Operator>−</Operator>
-        <Term value={planned} label="Planned D/C" className="text-warning" />
-        <Operator>+</Operator>
-        <Term value={consults} label="Consults" className="text-info" />
-        <Operator>=</Operator>
-        <Term value={total} label="Beds needed" className="text-primary" />
-      </div>
-      {capacity !== null && free !== null && (
-        <p
-          className={cn(
-            'text-sm text-center',
-            free < 0 ? 'text-error font-semibold' : 'text-base-content/70'
-          )}
-        >
-          {total} / {capacity} beds ·{' '}
-          {free >= 0 ? `${free} free` : `${-free} over capacity`}
-        </p>
+    <div className="bg-base-100 rounded-box border border-base-300 shadow-sm flex flex-col">
+      <button
+        type="button"
+        className="flex flex-col gap-2 p-3 pb-2 text-left rounded-box"
+        onClick={() => setOverviewMapOpen(!open)}
+        aria-expanded={open}
+      >
+        <span className="flex items-center justify-between w-full">
+          <h2 className="font-semibold text-sm text-base-content/70">
+            Bed status
+          </h2>
+          <FaChevronDown
+            className={cn(
+              'text-base-content/50 transition-transform',
+              open && 'rotate-180'
+            )}
+          />
+        </span>
+        <BedEquation />
+      </button>
+      {open && (
+        <div className="px-3 pb-3 pt-1">
+          <BedGrid
+            slots={buildBedSlots(inhouse, capacity)}
+            unassigned={inhouse.filter(c => c.bed === null)}
+            capacity={capacity}
+            onJump={card => {
+              requestCardFocus(card.id);
+              void navigate({ to: '/inhouse' });
+            }}
+            onAdd={bed => {
+              addInhousePatient(bed, true);
+              void navigate({ to: '/inhouse' });
+            }}
+          />
+        </div>
       )}
     </div>
   );

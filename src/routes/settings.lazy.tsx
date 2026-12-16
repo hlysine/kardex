@@ -3,7 +3,7 @@ import { SiteSettings, useSettings } from '../components/SettingsContext';
 import { tabs } from './-tabs';
 import { cn, isPWA } from '../utils/uiUtils';
 import { Suspense, use, useState } from 'react';
-import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useNeedRefresh } from '../utils/pwa';
 import StyledMarkdown from '../components/markdown/StyledMarkdown';
 import Modal from '../components/Modal';
 import { getTransferApiBase } from '../utils/quickTransfer';
@@ -216,9 +216,7 @@ function ForceUpdate() {
 
 function Settings() {
   const pwa = isPWA();
-  const {
-    needRefresh: [needRefresh],
-  } = useRegisterSW();
+  const needRefresh = useNeedRefresh();
   return (
     <div className="flex-1 flex p-4 flex-col gap-2 w-full mt-2 max-w-250 self-center overflow-y-auto *:shrink-0">
       <h1 className="text-4xl font-bold">Kardex</h1>
