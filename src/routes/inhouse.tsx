@@ -21,7 +21,7 @@ import BedMap, {
   type BedMapControl,
   type BedTarget,
 } from '../components/BedMap';
-import { useSettings } from '../components/SettingsContext';
+import { useCapacity, useSettings } from '../components/SettingsContext';
 import PatientCard from '../components/PatientCard';
 
 /** Gap left between the bed strip and a card scrolled to */
@@ -29,7 +29,7 @@ const SCROLL_GAP = 8;
 
 function InhousePage() {
   const cards = useCards();
-  const [capacity] = useSettings('bedCapacity');
+  const { physical: capacity } = useCapacity();
   const [showBedMap] = useSettings('showBedMap');
   const inhouse = sortInhouse(cards.filter(c => c.status === 'inhouse'));
   const invalid = findInvalidBeds(inhouse);
@@ -141,10 +141,7 @@ function InhousePage() {
             stuck={stuck}
             controlRef={mapRef}
             onScrub={scrub}
-            onJump={(card: Card) => {
-              scrollToCard(card.id);
-              requestCardFocus(card.id);
-            }}
+            onJump={(card: Card) => requestCardFocus(card.id)}
             onAdd={bed => addInhousePatient(bed, true)}
           />
         )}

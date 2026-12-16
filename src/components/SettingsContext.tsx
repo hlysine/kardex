@@ -9,7 +9,18 @@ export const SiteSettingsSchema = z.object({
     .catch('/inhouse'),
   /** Show the bed row / map at the top of In-house */
   showBedMap: z.boolean().default(true).catch(true),
-  /** Total number of ICU beds, used to show free beds in Overview */
+  /** Number of physical beds in the unit; fixes the bed map layout */
+  physicalBeds: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .default(null)
+    .catch(null),
+  /**
+   * Operational (admitting) capacity, after staffing limits, closed rooms
+   * etc. Stored under the original key so existing values carry over.
+   */
   bedCapacity: z.number().int().positive().nullable().default(null).catch(null),
   /** Auto-delete discharged/rejected cards older than this many days */
   purgeDays: z.number().int().positive().nullable().default(null).catch(null),
@@ -105,4 +116,19 @@ export function useSettings<const T extends keyof SiteSettings>(key: T) {
   );
   const value = useSyncExternalStore(settingsStore.getSubscriber(key), getter);
   return [value, setter] as const;
+}
+
+/**
+ * Bed capacities. Each falls back to the other when not set, so a single
+ * value works for both.
+ * - physical: number of beds in the unit, used for the bed map layout
+ * - operational: beds that can currently be admitted to, used for bed status
+ */
+export function useCapacity() {
+  const [physicalBeds] = useSettings('physicalBeds');
+  const [bedCapacity] = useSettings('bedCapacity');
+  return {
+    physical: physicalBeds ?? bedCapacity,
+    operational: bedCapacity ?? physicalBeds,
+  };
 }

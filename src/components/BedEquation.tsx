@@ -1,6 +1,6 @@
 import { useCards } from '../data/cards';
 import { cn } from '../utils/uiUtils';
-import { useSettings } from './SettingsContext';
+import { useCapacity } from './SettingsContext';
 
 function Term({
   value,
@@ -57,7 +57,8 @@ function Operator({
 
 /**
  * Bed status as an equation:
- * in-house − planned discharges + consults = beds needed (of capacity)
+ * in-house − planned discharges + consults = beds needed (of operational
+ * capacity)
  */
 export default function BedEquation({
   compact = false,
@@ -65,7 +66,7 @@ export default function BedEquation({
   compact?: boolean;
 }) {
   const cards = useCards();
-  const [capacity] = useSettings('bedCapacity');
+  const { operational: capacity } = useCapacity();
   const inhouse = cards.filter(c => c.status === 'inhouse');
   const planned = inhouse.filter(c => c.plannedDischarge).length;
   const consults = cards.filter(c => c.status === 'consult').length;

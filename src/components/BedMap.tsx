@@ -17,7 +17,7 @@ export interface BedSlot {
 }
 
 /**
- * One slot per bed from 1 to the configured capacity, extended to cover any
+ * One slot per bed from 1 to the physical bed count, extended to cover any
  * occupied bed numbers outside that range.
  */
 export function buildBedSlots(
@@ -223,7 +223,7 @@ export function BedGrid({
       )}
       {capacity === null && (
         <p className="text-xs text-base-content/60">
-          Set the ICU bed capacity in Settings to show free beds.
+          Set the number of physical beds in Settings to show free beds.
         </p>
       )}
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-base-content/60">

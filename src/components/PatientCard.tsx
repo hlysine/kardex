@@ -33,6 +33,7 @@ import {
   useMinute,
 } from '../data/ui';
 import { cn } from '../utils/uiUtils';
+import { scrollToCenter } from '../utils/scroll';
 import AutoTextarea from './AutoTextarea';
 import {
   BedDialog,
@@ -442,7 +443,7 @@ export default memo(function PatientCard({
   useLayoutEffect(() => {
     if (focus?.id !== card.id) return;
     clearCardFocus();
-    ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (ref.current) scrollToCenter(ref.current);
     setHighlight(true);
     if (!focus.edit) return;
     const el =

@@ -112,23 +112,26 @@ function NumberSetting({
   label,
   description,
   unit,
+  placeholder = 'Off',
 }: {
-  settingsKey: 'bedCapacity' | 'purgeDays';
+  settingsKey: 'physicalBeds' | 'bedCapacity' | 'purgeDays';
   label: string;
   description: string;
   unit: string;
+  /** Shown when empty, e.g. the value that applies instead */
+  placeholder?: string;
 }) {
   const [value, setValue] = useSettings(settingsKey);
   return (
     <div className="flex flex-col gap-1">
       <label className="label inline-flex justify-between items-center gap-4">
         <span className="text-base-content">{label}</span>
-        <label className="input input-bordered w-40">
+        <label className="input input-bordered w-40 shrink-0">
           <input
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
-            placeholder="Off"
+            placeholder={placeholder}
             value={value ?? ''}
             onChange={e => {
               const n = parseInt(e.target.value.replace(/\D/g, ''), 10);
@@ -140,6 +143,30 @@ function NumberSetting({
       </label>
       <p className="text-sm text-base-content/60">{description}</p>
     </div>
+  );
+}
+
+/** Each capacity falls back to the other, shown as the placeholder */
+function CapacitySettings() {
+  const [physicalBeds] = useSettings('physicalBeds');
+  const [bedCapacity] = useSettings('bedCapacity');
+  return (
+    <>
+      <NumberSetting
+        settingsKey="physicalBeds"
+        label="Physical beds"
+        unit="beds"
+        placeholder={bedCapacity?.toString() ?? 'Off'}
+        description="All beds in the unit, including closed ones. Sets the bed map layout. Leave empty to use the operational capacity."
+      />
+      <NumberSetting
+        settingsKey="bedCapacity"
+        label="Operational capacity"
+        unit="beds"
+        placeholder={physicalBeds?.toString() ?? 'Off'}
+        description="Beds you can currently admit to, given staffing or rooms out of use. Used for bed status. Leave empty to use the physical beds."
+      />
+    </>
   );
 }
 
@@ -254,12 +281,7 @@ function Settings() {
           settingsKey="showBedMap"
           label="Show bed row in In-house"
         />
-        <NumberSetting
-          settingsKey="bedCapacity"
-          label="ICU bed capacity"
-          unit="beds"
-          description="Shows free beds in Overview. Leave empty to hide."
-        />
+        <CapacitySettings />
         <NumberSetting
           settingsKey="purgeDays"
           label="Auto-delete after"

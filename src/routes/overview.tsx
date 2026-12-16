@@ -23,14 +23,14 @@ import {
 import { addInhousePatient } from '../data/cardActions';
 import BedEquation from '../components/BedEquation';
 import { BedGrid, buildBedSlots } from '../components/BedMap';
-import { useSettings } from '../components/SettingsContext';
+import { useCapacity } from '../components/SettingsContext';
 import { CardPage, EmptyState } from '../components/CardPage';
 import { cn } from '../utils/uiUtils';
 import { TaskRow } from '../components/TaskList';
 
 function BedStatus({ cards }: { cards: PatientCard[] }) {
   const navigate = useNavigate();
-  const [capacity] = useSettings('bedCapacity');
+  const { physical: capacity } = useCapacity();
   const open = useOverviewMapOpen();
   const inhouse = sortInhouse(cards.filter(c => c.status === 'inhouse'));
 
