@@ -4,16 +4,17 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { StatusRoutes } from '../data/cards';
-import { requestCardFocus, setRejectedOpen, showToast } from '../data/ui';
+import { StatusRoutes } from '../model/card';
+import { getSetting } from '../state/settings';
+import { store } from '../state/store';
+import { rejectedOpenAtom, requestCardFocus, showToast } from '../state/ui';
 import {
   downloadData,
   importData,
   readImportKey,
 } from '../utils/quickTransfer';
-import { settingsStore } from '../components/SettingsContext';
 
-// Shared across effect re-runs (StrictMode) so each transfer is imported once
+// Keyed by transfer ID so StrictMode's repeated effects import only once
 const imports = new Map<string, ReturnType<typeof importData>>();
 function importOnce(id: string, key: string) {
   let p = imports.get(id);
@@ -24,15 +25,10 @@ function importOnce(id: string, key: string) {
   return p;
 }
 
-interface ImportSearch {
-  id: string;
-}
-
 function ImportPage() {
   const { id } = useSearch({ from: '/import' });
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  // Captured once, then removed from the address bar and history
   const [key] = useState(readImportKey);
 
   useEffect(() => {
@@ -54,22 +50,18 @@ function ImportPage() {
       try {
         const { added, updated, cards } = await importOnce(id, key);
         if (cancelled) return;
-        const skipped = cards.length - added - updated;
+        const unchanged = cards.length - added - updated;
         showToast(
           `Imported ${added} new, ${updated} updated` +
-            (skipped > 0 ? `, ${skipped} unchanged` : '')
+            (unchanged > 0 ? `, ${unchanged} unchanged` : '')
         );
         if (cards.length === 1) {
-          // Single card transfer: jump straight to it
-          const card = cards[0];
-          if (card.status === 'rejected') setRejectedOpen(true);
+          const [card] = cards;
+          if (card.status === 'rejected') store.set(rejectedOpenAtom, true);
           requestCardFocus(card.id);
           await navigate({ to: StatusRoutes[card.status], replace: true });
         } else {
-          await navigate({
-            to: settingsStore.get('startupPage'),
-            replace: true,
-          });
+          await navigate({ to: getSetting('startupPage'), replace: true });
         }
       } catch (e) {
         if (!cancelled) {
@@ -104,7 +96,7 @@ function ImportPage() {
 }
 
 export const Route = createFileRoute('/import')({
-  validateSearch: (search: Record<string, unknown>): ImportSearch => ({
+  validateSearch: (search: Record<string, unknown>): { id: string } => ({
     id: typeof search.id === 'string' ? search.id : '',
   }),
   component: ImportPage,

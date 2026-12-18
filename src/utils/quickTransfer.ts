@@ -1,14 +1,13 @@
-import { settingsStore } from '../components/SettingsContext';
+import { z } from 'zod';
 import {
-  cardsReady,
-  flushCards,
-  getCards,
-  mergeCards,
   PatientCardSchema,
   type CardStatus,
   type PatientCard,
-} from '../data/cards';
-import { z } from 'zod';
+} from '../model/card';
+import { flushWrites } from '../state/cardDb';
+import { cardsReady, getCards, mergeCards } from '../state/cards';
+import { parseSettings, settingsAtom } from '../state/settings';
+import { store } from '../state/store';
 import {
   decrypt,
   encrypt,
@@ -16,14 +15,9 @@ import {
   isEncryptionSupported,
 } from './e2e';
 
-/** Maximum payload accepted by the transfer service (after encryption) */
-export const MAX_TRANSFER_BYTES = 50 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-/**
- * Base URL of the quick transfer cloud service (serverless function).
- * Configured via the VITE_TRANSFER_API_URL environment variable.
- * Returns an empty string when not configured.
- */
+/** Transfer service base URL from VITE_TRANSFER_API_URL; empty if unset */
 export function getTransferApiBase(): string {
   return String(import.meta.env.VITE_TRANSFER_API_URL ?? '')
     .trim()
@@ -31,25 +25,23 @@ export function getTransferApiBase(): string {
 }
 
 /**
- * Link opened by the QR code on the receiving device:
- * /import?id=<server id>#k=<decryption key>
- * The key is in the fragment, which browsers never send to any server.
+ * The link encoded in the QR code. The key is in the fragment, which browsers
+ * never send to a server.
  */
 export function buildImportLink(id: string, key: string): string {
   return `${window.location.origin}/import?id=${encodeURIComponent(id)}#k=${key}`;
 }
 
-/** Reads the decryption key from the current URL fragment */
 export function readImportKey(): string {
   return new URLSearchParams(window.location.hash.slice(1)).get('k') ?? '';
 }
 
-/** A 256-bit key encoded as base64url without padding */
+/** base64url, unpadded, of a 256-bit key */
 const KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 /**
- * Recognises a quick transfer link from any origin (the app may be hosted
- * in several places). Returns null for anything else.
+ * Recognises a transfer link from any origin, since the app may be hosted in
+ * several places. Returns null for anything else.
  */
 export function parseTransferLink(
   text: string
@@ -68,7 +60,7 @@ export function parseTransferLink(
   return { id, key };
 }
 
-const TransferPayloadSchema = z.object({
+const PayloadSchema = z.object({
   app: z.literal('kardex'),
   version: z.literal(1),
   settings: z.string().optional(),
@@ -76,54 +68,39 @@ const TransferPayloadSchema = z.object({
 });
 
 export interface ExportOptions {
-  /** Export these cards only */
+  /** Takes precedence over `statuses` */
   cardIds?: string[] | null;
-  /** Otherwise, export all cards with these statuses */
   statuses?: CardStatus[];
   includeSettings?: boolean;
 }
 
 export function selectCards({ cardIds, statuses }: ExportOptions) {
-  const all = getCards();
+  const cards = getCards();
   if (cardIds) {
     const ids = new Set(cardIds);
-    return all.filter(c => ids.has(c.id));
+    return cards.filter(c => ids.has(c.id));
   }
-  if (statuses) {
-    return all.filter(c => statuses.includes(c.status));
-  }
-  return all;
+  if (statuses) return cards.filter(c => statuses.includes(c.status));
+  return cards;
 }
 
 export function exportData(options: ExportOptions): string {
-  const settings = window.localStorage.getItem('siteSettings');
   return JSON.stringify({
     app: 'kardex',
     version: 1,
-    ...(options.includeSettings && settings ? { settings } : {}),
+    ...(options.includeSettings
+      ? { settings: JSON.stringify(store.get(settingsAtom)) }
+      : {}),
     cards: selectCards(options),
-  } satisfies z.infer<typeof TransferPayloadSchema>);
+  } satisfies z.infer<typeof PayloadSchema>);
 }
 
-export interface ImportResult {
-  added: number;
-  updated: number;
-  cards: PatientCard[];
-}
-
-/**
- * Imports data previously exported by exportData.
- * Settings (if included) are replaced; cards are merged by ID, keeping the
- * most recently modified version.
- */
-export async function importData(json: string): Promise<ImportResult> {
-  const parsed = TransferPayloadSchema.safeParse(JSON.parse(json));
+/** Replaces settings if included and merges cards, newest edit winning */
+export async function importData(json: string) {
+  const parsed = PayloadSchema.safeParse(JSON.parse(json));
   if (!parsed.success) throw new Error('Invalid transfer data.');
   const { settings, cards: rawCards } = parsed.data;
-  if (settings) {
-    window.localStorage.setItem('siteSettings', settings);
-    settingsStore.load();
-  }
+  if (settings) store.set(settingsAtom, parseSettings(settings));
   const cards: PatientCard[] = [];
   for (const raw of rawCards) {
     const card = PatientCardSchema.safeParse(raw);
@@ -131,26 +108,22 @@ export async function importData(json: string): Promise<ImportResult> {
   }
   await cardsReady;
   const result = mergeCards(cards);
-  await flushCards();
+  await flushWrites();
   return { ...result, cards };
 }
 
 export interface TransferUpload {
   id: string;
   expiresAt: string;
-  /** Decryption key; never sent to the server */
   key: string;
 }
 
-/**
- * Encrypts and uploads. Throws (without uploading anything) if encryption
- * is unavailable, so raw patient data never reaches the server.
- */
+/** Throws before any request is made if the data can't be encrypted */
 export async function uploadData(plaintext: string): Promise<TransferUpload> {
   const base = getTransferApiBase();
   if (!base) throw new Error('Transfer service is not configured.');
   const { body, key } = await encrypt(plaintext);
-  if (new Blob([body]).size > MAX_TRANSFER_BYTES) {
+  if (new Blob([body]).size > MAX_UPLOAD_BYTES) {
     throw new Error('Too much data to transfer. Try selecting fewer tabs.');
   }
   const res = await fetch(base, {
@@ -166,7 +139,6 @@ export async function uploadData(plaintext: string): Promise<TransferUpload> {
   return { id, expiresAt, key };
 }
 
-/** Downloads and decrypts a transfer */
 export async function downloadData(id: string, key: string): Promise<string> {
   const base = getTransferApiBase();
   if (!base) throw new Error('Transfer service is not configured.');

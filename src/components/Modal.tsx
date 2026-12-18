@@ -9,7 +9,7 @@ interface ModalProps {
   children: ReactNode;
 }
 
-/** A modal dialog that is shown as long as it is mounted */
+/** Open while mounted */
 export default function Modal({
   onClose,
   className,
@@ -20,9 +20,8 @@ export default function Modal({
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-    // No close() on cleanup: removing the element exits the top layer anyway,
-    // and close() would fire an async 'close' event that calls onClose,
-    // unmounting the dialog right after StrictMode's effect re-run.
+    // No close() on cleanup: its async 'close' event would call onClose and
+    // unmount the dialog after StrictMode's effect re-run
   }, []);
   return (
     <dialog

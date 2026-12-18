@@ -1,35 +1,35 @@
 import { createLazyFileRoute } from '@tanstack/react-router';
-import { SiteSettings, useSettings } from '../components/SettingsContext';
-import { tabs } from './-tabs';
-import { cn, isPWA } from '../utils/uiUtils';
+import { useAtomValue } from 'jotai';
 import { Suspense, use, useState } from 'react';
-import { useNeedRefresh } from '../utils/pwa';
 import StyledMarkdown from '../components/markdown/StyledMarkdown';
 import Modal from '../components/Modal';
+import { cardsAtom, deleteAllCards } from '../state/cards';
+import { needRefreshAtom } from '../state/pwa';
+import { useSetting, type Settings } from '../state/settings';
+import { openTransfer } from '../state/ui';
 import { getTransferApiBase } from '../utils/quickTransfer';
-import { deleteAllCards, useCards } from '../data/cards';
-import { openTransfer } from '../data/ui';
+import { cn, isPWA } from '../utils/uiUtils';
+import { tabs } from './-tabs';
+
+type KeysOfType<T> = {
+  [K in keyof Settings]: Settings[K] extends T ? K : never;
+}[keyof Settings];
 
 async function cleanReload() {
   try {
     const registrations = await navigator.serviceWorker.getRegistrations();
-    console.log(`Unregistering ${registrations.length} service workers`);
-    await Promise.all(
-      registrations.map(r => {
-        return r.unregister();
-      })
-    );
+    await Promise.all(registrations.map(r => r.unregister()));
   } finally {
-    window.location.href = new URL(window.location.href).origin;
+    window.location.href = window.location.origin;
   }
 }
 
 const changelogPromise = import('../../CHANGELOG.md?raw').then(module =>
   module.default.replace(/\r\n|\r|\n/g, '\n')
 );
+
 function ChangelogText() {
-  const content = use(changelogPromise);
-  return <StyledMarkdown>{content}</StyledMarkdown>;
+  return <StyledMarkdown>{use(changelogPromise)}</StyledMarkdown>;
 }
 
 function Changelog() {
@@ -51,7 +51,7 @@ function Changelog() {
             </button>
           </div>
           <Suspense
-            fallback={<span className="skeleton block w-full h-32 my-4"></span>}
+            fallback={<span className="skeleton block w-full h-32 my-4" />}
           >
             <ChangelogText />
           </Suspense>
@@ -65,12 +65,10 @@ function SettingsToggle({
   settingsKey,
   label,
 }: {
-  settingsKey: keyof {
-    [T in keyof SiteSettings as SiteSettings[T] extends boolean ? T : never]: T;
-  };
+  settingsKey: KeysOfType<boolean>;
   label: string;
 }) {
-  const [value, setValue] = useSettings(settingsKey);
+  const [value, setValue] = useSetting(settingsKey);
   return (
     <label className="label inline-flex justify-between items-center">
       <span className="text-base-content">{label}</span>
@@ -85,7 +83,7 @@ function SettingsToggle({
 }
 
 function StartupPageSelect() {
-  const [startupPage, setStartupPage] = useSettings('startupPage');
+  const [startupPage, setStartupPage] = useSetting('startupPage');
   return (
     <label className="label inline-flex justify-between items-center gap-4">
       <span className="text-base-content">Startup page</span>
@@ -93,7 +91,7 @@ function StartupPageSelect() {
         className="select select-bordered max-w-40"
         value={startupPage}
         onChange={e =>
-          setStartupPage(e.target.value as SiteSettings['startupPage'])
+          setStartupPage(e.target.value as Settings['startupPage'])
         }
       >
         {tabs.map(tab => (
@@ -106,7 +104,7 @@ function StartupPageSelect() {
   );
 }
 
-/** Optional positive integer setting; empty input = off */
+/** An optional positive integer; an empty box clears it */
 function NumberSetting({
   settingsKey,
   label,
@@ -114,14 +112,13 @@ function NumberSetting({
   unit,
   placeholder = 'Off',
 }: {
-  settingsKey: 'physicalBeds' | 'bedCapacity' | 'purgeDays';
+  settingsKey: KeysOfType<number | null>;
   label: string;
   description: string;
   unit: string;
-  /** Shown when empty, e.g. the value that applies instead */
   placeholder?: string;
 }) {
-  const [value, setValue] = useSettings(settingsKey);
+  const [value, setValue] = useSetting(settingsKey);
   return (
     <div className="flex flex-col gap-1">
       <label className="label inline-flex justify-between items-center gap-4">
@@ -146,10 +143,9 @@ function NumberSetting({
   );
 }
 
-/** Each capacity falls back to the other, shown as the placeholder */
 function CapacitySettings() {
-  const [physicalBeds] = useSettings('physicalBeds');
-  const [bedCapacity] = useSettings('bedCapacity');
+  const [physicalBeds] = useSetting('physicalBeds');
+  const [bedCapacity] = useSetting('bedCapacity');
   return (
     <>
       <NumberSetting
@@ -190,13 +186,13 @@ function QuickTransfer() {
 }
 
 function DeleteAllData() {
-  const cards = useCards();
+  const count = useAtomValue(cardsAtom).length;
   const [open, setOpen] = useState(false);
   return (
     <div className="w-full flex flex-col">
       <button
-        className={cn('btn btn-error btn-outline')}
-        disabled={cards.length === 0}
+        className="btn btn-error btn-outline"
+        disabled={count === 0}
         onClick={() => setOpen(true)}
       >
         Delete all patient data
@@ -205,8 +201,8 @@ function DeleteAllData() {
         <Modal onClose={() => setOpen(false)}>
           <p className="font-semibold">Delete all patient cards?</p>
           <p className="text-sm text-base-content/60 mt-1">
-            {cards.length} card{cards.length !== 1 ? 's' : ''} in all tabs will
-            be permanently deleted from this device. This cannot be undone.
+            {count} card{count !== 1 ? 's' : ''} in all tabs will be permanently
+            deleted from this device. This cannot be undone.
           </p>
           <div className="modal-action">
             <button
@@ -241,9 +237,8 @@ function ForceUpdate() {
   );
 }
 
-function Settings() {
-  const pwa = isPWA();
-  const needRefresh = useNeedRefresh();
+function SettingsPage() {
+  const needRefresh = useAtomValue(needRefreshAtom);
   return (
     <div className="flex-1 flex p-4 flex-col gap-2 w-full mt-2 max-w-250 self-center overflow-y-auto *:shrink-0">
       <h1 className="text-4xl font-bold">Kardex</h1>
@@ -253,7 +248,7 @@ function Settings() {
       </p>
       <Changelog />
       <div className="divider" />
-      {pwa ? (
+      {isPWA() ? (
         <p>Successfully installed as a Progressive Web App.</p>
       ) : (
         <p>
@@ -261,23 +256,18 @@ function Settings() {
           <b>Add to Home Screen</b> in your browser menu to get started.
         </p>
       )}
-      {needRefresh ? (
-        <p className="text-sm">- Update available. Please refresh the page</p>
-      ) : (
-        <p className="text-sm">- Up to date</p>
-      )}
+      <p className="text-sm">
+        {needRefresh
+          ? '- Update available. Please refresh the page'
+          : '- Up to date'}
+      </p>
       <p className="text-sm">- Patient data is stored on this device only</p>
       <div className="divider" />
       <div className="flex flex-col gap-8 w-full max-w-100 self-center pb-8">
         <h2 className="text-2xl font-bold">Settings</h2>
-        <SettingsToggle
-          key="isDark"
-          settingsKey="isDark"
-          label="Use Dark Mode"
-        />
+        <SettingsToggle settingsKey="isDark" label="Use Dark Mode" />
         <StartupPageSelect />
         <SettingsToggle
-          key="showBedMap"
           settingsKey="showBedMap"
           label="Show bed row in In-house"
         />
@@ -297,5 +287,5 @@ function Settings() {
 }
 
 export const Route = createLazyFileRoute('/settings')({
-  component: Settings,
+  component: SettingsPage,
 });

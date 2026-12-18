@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useAtomValue } from 'jotai';
 import { FaDoorOpen } from 'react-icons/fa';
-import { addCard, newCard, sortDischarged, useCards } from '../data/cards';
-import { requestCardFocus } from '../data/ui';
 import {
   AddCardButton,
   CardPage,
@@ -9,12 +8,12 @@ import {
   PageTitle,
 } from '../components/CardPage';
 import PatientCard from '../components/PatientCard';
+import { newCard } from '../model/card';
+import { addAndEdit } from '../state/cardActions';
+import { dischargedCardsAtom } from '../state/cards';
 
 function DischargedPage() {
-  const cards = useCards();
-  const discharged = sortDischarged(
-    cards.filter(c => c.status === 'discharged')
-  );
+  const discharged = useAtomValue(dischargedCardsAtom);
 
   return (
     <>
@@ -35,11 +34,7 @@ function DischargedPage() {
       </CardPage>
       <AddCardButton
         label="Add discharged patient"
-        onClick={() => {
-          const card = newCard('discharged');
-          addCard(card);
-          requestCardFocus(card.id, true);
-        }}
+        onClick={() => addAndEdit(newCard('discharged'))}
       />
     </>
   );

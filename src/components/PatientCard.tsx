@@ -12,26 +12,23 @@ import {
   FaTrash,
   FaUndo,
 } from 'react-icons/fa';
+import { useAtomValue, useSetAtom } from 'jotai';
 import {
-  cardIcuDays,
   cardLabel,
   DispositionLabels,
   Dispositions,
-  formatAgo,
-  formatDate,
-  setBed,
-  toDateString,
-  updateCard,
   type PatientCard as Card,
-} from '../data/cards';
-import * as actions from '../data/cardActions';
+} from '../model/card';
+import { cardIcuDays, formatAgo, formatDate } from '../model/dates';
+import * as actions from '../state/cardActions';
+import { setBed, updateCard } from '../state/cards';
 import {
-  clearCardFocus,
+  cardFocusAtom,
+  nowAtom,
   openTransfer,
   requestCardFocus,
-  useCardFocus,
-  useMinute,
-} from '../data/ui';
+  todayAtom,
+} from '../state/ui';
 import { cn } from '../utils/uiUtils';
 import { scrollToCenter } from '../utils/scroll';
 import AutoTextarea from './AutoTextarea';
@@ -210,8 +207,7 @@ function BedButton({
 }
 
 function DaysButton({ card, onClick }: { card: Card; onClick: () => void }) {
-  const now = useMinute();
-  const days = cardIcuDays(card, toDateString(new Date(now)));
+  const days = cardIcuDays(card, useAtomValue(todayAtom));
   return (
     <button
       type="button"
@@ -274,7 +270,7 @@ function Header({
   open: (d: DialogKind) => void;
   locationRef: React.RefObject<HTMLInputElement | null>;
 }) {
-  const now = useMinute();
+  const now = useAtomValue(nowAtom);
   switch (card.status) {
     case 'consult':
       return (
@@ -422,7 +418,7 @@ function getSwipes(card: Card): { left?: SwipeAction; right?: SwipeAction } {
   }
 }
 
-export interface PatientCardProps {
+interface PatientCardProps {
   card: Card;
   invalidBed?: boolean;
 }
@@ -436,13 +432,14 @@ export default memo(function PatientCard({
   const infoRef = useRef<HTMLTextAreaElement>(null);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [highlight, setHighlight] = useState(false);
-  const focus = useCardFocus();
+  const focus = useAtomValue(cardFocusAtom);
+  const setFocus = useSetAtom(cardFocusAtom);
 
-  // Layout effect so focusing stays within the user's tap/keypress that
-  // created the card, which lets the on-screen keyboard open on mobile.
+  // A layout effect keeps focus() within the tap that created the card, which
+  // mobile browsers require to show the keyboard
   useLayoutEffect(() => {
     if (focus?.id !== card.id) return;
-    clearCardFocus();
+    setFocus(null);
     if (ref.current) scrollToCenter(ref.current);
     setHighlight(true);
     if (!focus.edit) return;
@@ -451,7 +448,7 @@ export default memo(function PatientCard({
     if (!el) return;
     el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
-  }, [focus, card.id, card.status]);
+  }, [focus, setFocus, card.id, card.status]);
 
   useEffect(() => {
     if (!highlight) return;
@@ -516,7 +513,6 @@ export default memo(function PatientCard({
           onSave={bed => {
             if (bed === card.bed) return;
             setBed(card.id, bed);
-            // The card re-sorts by bed number; follow it to its new position
             requestCardFocus(card.id);
           }}
           onClose={close}

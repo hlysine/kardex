@@ -1,93 +1,56 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { FaBed } from 'react-icons/fa';
+import { useAtomValue } from 'jotai';
 import {
-  findInvalidBeds,
-  sortInhouse,
-  useCards,
-  type PatientCard as Card,
-} from '../data/cards';
-import { requestCardFocus } from '../data/ui';
-import { addInhousePatient } from '../data/cardActions';
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
+import { FaBed } from 'react-icons/fa';
+import BedMap, {
+  type BedMapControl,
+  type BedTarget,
+} from '../components/BedMap';
+import { BedDialog } from '../components/CardDialogs';
 import {
   AddCardButton,
   CardPage,
   EmptyState,
   PageTitle,
 } from '../components/CardPage';
-import { BedDialog } from '../components/CardDialogs';
-import BedMap, {
-  buildBedSlots,
-  type BedMapControl,
-  type BedTarget,
-} from '../components/BedMap';
-import { useCapacity, useSettings } from '../components/SettingsContext';
 import PatientCard from '../components/PatientCard';
+import { buildBedSlots } from '../model/beds';
+import type { PatientCard as Card } from '../model/card';
+import { findInvalidBeds } from '../model/sorting';
+import { addInhousePatient } from '../state/cardActions';
+import { inhouseCardsAtom } from '../state/cards';
+import { useCapacity, useSetting } from '../state/settings';
+import { requestCardFocus } from '../state/ui';
 
-/** Gap left between the bed strip and a card scrolled to */
 const SCROLL_GAP = 8;
 
-function InhousePage() {
-  const cards = useCards();
-  const { physical: capacity } = useCapacity();
-  const [showBedMap] = useSettings('showBedMap');
-  const inhouse = sortInhouse(cards.filter(c => c.status === 'inhouse'));
-  const invalid = findInvalidBeds(inhouse);
-  const slots = buildBedSlots(inhouse, capacity);
-  const unassigned = inhouse.filter(c => c.bed === null);
-  const planned = inhouse.filter(c => c.plannedDischarge).length;
-  const [adding, setAdding] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<BedMapControl>(null);
+function bedStrip(list: HTMLElement) {
+  return list.querySelector<HTMLElement>('[data-bedmap]');
+}
+
+/** Which beds are on screen, and whether the bed strip is stuck to the top */
+function useListPosition(
+  listRef: RefObject<HTMLDivElement | null>,
+  deps: unknown
+) {
   const [visibleBeds, setVisibleBeds] = useState<Set<number>>(new Set());
   const [stuck, setStuck] = useState(false);
-
-  /** Bottom edge of the sticky bed strip, in viewport coordinates */
-  const stripBottom = () => {
-    const list = scrollRef.current;
-    const strip = list?.querySelector<HTMLElement>('[data-bedmap]');
-    return strip?.getBoundingClientRect().bottom ?? 0;
-  };
-
-  const scrollToCard = (id: string) => {
-    const list = scrollRef.current;
-    const el = document.getElementById(`card-${id}`);
-    const strip = list?.querySelector<HTMLElement>('[data-bedmap]');
-    if (!list || !el) return;
-    // Where the card would sit if the strip is stuck at the top
-    list.scrollTop +=
-      el.getBoundingClientRect().top -
-      list.getBoundingClientRect().top -
-      (strip?.offsetHeight ?? 0) -
-      SCROLL_GAP;
-  };
-
-  const scrub = (target: BedTarget) => {
-    const list = scrollRef.current;
-    if (!list) return;
-    if ('unassigned' in target) {
-      if (unassigned[0]) scrollToCard(unassigned[0].id);
-      return;
-    }
-    // The card in that bed, or the first card after it if the bed is free
-    const exact = inhouse.find(c => c.bed === target.bed);
-    const next =
-      exact ??
-      inhouse.find(c => !c.pinned && c.bed !== null && c.bed > target.bed);
-    if (next) scrollToCard(next.id);
-    else list.scrollTop = list.scrollHeight;
-  };
-
-  // Track which beds are on screen (bar under the dots) and whether the
-  // strip is stuck to the top (shadow)
   const frame = useRef(0);
+
   const measure = useCallback(() => {
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
-      const list = scrollRef.current;
+      const list = listRef.current;
       if (!list) return;
       const { top, bottom } = list.getBoundingClientRect();
-      const visibleTop = Math.max(top, stripBottom());
+      const strip = bedStrip(list)?.getBoundingClientRect();
+      const visibleTop = Math.max(top, strip?.bottom ?? 0);
       const beds = new Set<number>();
       for (const el of list.querySelectorAll<HTMLElement>('[data-bed]')) {
         const r = el.getBoundingClientRect();
@@ -98,21 +61,57 @@ function InhousePage() {
       setVisibleBeds(prev =>
         [...prev].join() === [...beds].join() ? prev : beds
       );
-      const strip = list.querySelector<HTMLElement>('[data-bedmap]');
-      setStuck(
-        !!strip &&
-          strip.getBoundingClientRect().top <= top + 0.5 &&
-          list.scrollTop > 0
-      );
+      setStuck(!!strip && strip.top <= top + 0.5 && list.scrollTop > 0);
     });
-  }, []);
-  useLayoutEffect(measure, [cards, measure]);
+  }, [listRef]);
+
+  useLayoutEffect(measure, [deps, measure]);
+  return { visibleBeds, stuck, measure };
+}
+
+function InhousePage() {
+  const inhouse = useAtomValue(inhouseCardsAtom);
+  const { physical: capacity } = useCapacity();
+  const [showBedMap] = useSetting('showBedMap');
+  const [adding, setAdding] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<BedMapControl>(null);
+  const { visibleBeds, stuck, measure } = useListPosition(listRef, inhouse);
+
+  const invalid = findInvalidBeds(inhouse);
+  const unassigned = inhouse.filter(c => c.bed === null);
+  const planned = inhouse.filter(c => c.plannedDischarge).length;
+
+  const scrollToCard = (id: string) => {
+    const list = listRef.current;
+    const el = document.getElementById(`card-${id}`);
+    if (!list || !el) return;
+    list.scrollTop +=
+      el.getBoundingClientRect().top -
+      list.getBoundingClientRect().top -
+      (bedStrip(list)?.offsetHeight ?? 0) -
+      SCROLL_GAP;
+  };
+
+  const scrub = (target: BedTarget) => {
+    const list = listRef.current;
+    if (!list) return;
+    if ('unassigned' in target) {
+      if (unassigned[0]) scrollToCard(unassigned[0].id);
+      return;
+    }
+    const card =
+      inhouse.find(c => c.bed === target.bed) ??
+      inhouse.find(c => !c.pinned && c.bed !== null && c.bed > target.bed);
+    if (card) scrollToCard(card.id);
+    else list.scrollTop = list.scrollHeight;
+  };
 
   return (
     <>
       <CardPage
         safeTop
-        scrollRef={scrollRef}
+        scrollRef={listRef}
         onInteract={() => mapRef.current?.close()}
         pull={
           showBedMap
@@ -134,7 +133,7 @@ function InhousePage() {
         />
         {showBedMap && (
           <BedMap
-            slots={slots}
+            slots={buildBedSlots(inhouse, capacity)}
             unassigned={unassigned}
             capacity={capacity}
             visibleBeds={visibleBeds}
@@ -166,7 +165,6 @@ function InhousePage() {
       </CardPage>
       <AddCardButton label="Add patient" onClick={() => setAdding(true)} />
       {adding && (
-        // The card is only created when Save is pressed
         <BedDialog
           bed={null}
           checkOccupied

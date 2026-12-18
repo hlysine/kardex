@@ -15,19 +15,15 @@ declare const self: ServiceWorkerGlobalScope;
 
 const manifest = self.__WB_MANIFEST;
 
-/** Hashed entry scripts the new index.html must reference */
 const entryScripts = manifest
   .map(e => (typeof e === 'string' ? e : e.url))
   .filter(url => /^assets\/index-[^/]+\.js$/.test(url));
 
 /**
- * Rejects responses that would break the app if cached, which makes the
- * update fail to install so the current version keeps working and the
- * browser retries later:
- * - a static host's SPA fallback (index.html with status 200) returned for a
- *   missing script or stylesheet, e.g. while a deploy propagates
- * - a stale index.html (from a CDN edge) that points to scripts from a
- *   different build, which may already be deleted
+ * Fails the update install, keeping the current version running, when a
+ * response would break the app if cached: the host's SPA fallback page served
+ * for a missing asset, or a stale index.html from another build (e.g. from a
+ * CDN edge) that points to deleted scripts.
  */
 const validateResponses: WorkboxPlugin = {
   cacheWillUpdate: async ({ request, response }) => {
@@ -36,7 +32,7 @@ const validateResponses: WorkboxPlugin = {
     const isPage = path === '/' || path.endsWith('.html');
 
     if (!isPage) {
-      // Only HTML is treated as wrong: hosts label other files inconsistently
+      // Only HTML is rejected because hosts label other types inconsistently
       if (response.headers.get('content-type')?.includes('text/html')) {
         console.warn(`[sw] rejected ${path}: got an HTML page instead`);
         return null;
@@ -83,7 +79,7 @@ for (const [pattern, cacheName] of [
   );
 }
 
-// The app asks the waiting worker to take over when the user taps update
+// Sent by registerSW's updateSW(true)
 self.addEventListener('message', event => {
   if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') {
     void self.skipWaiting();

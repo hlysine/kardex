@@ -1,11 +1,11 @@
 import { FaBed, FaClipboardList, FaDoorOpen, FaUserMd } from 'react-icons/fa';
-import { IconType } from 'react-icons/lib';
-import type { SiteSettings } from '../components/SettingsContext';
+import type { IconType } from 'react-icons/lib';
+import type { Settings } from '../state/settings';
 
 export interface Tab {
   name: string;
   icon: IconType;
-  to: SiteSettings['startupPage'];
+  to: Settings['startupPage'];
 }
 
 export const tabs: Tab[] = [

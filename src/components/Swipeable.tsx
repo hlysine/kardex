@@ -4,27 +4,25 @@ import { cn } from '../utils/uiUtils';
 export interface SwipeAction {
   label: string;
   icon: ReactNode;
-  /** Background classes for the revealed action */
+  /** Classes for the revealed background */
   className: string;
   onSwipe: () => void;
 }
 
 interface SwipeableProps {
-  /** Action when swiping towards the left */
   left?: SwipeAction;
-  /** Action when swiping towards the right */
   right?: SwipeAction;
   className?: string;
   children: ReactNode;
 }
 
-/** Editable elements where a drag should not start a swipe while focused */
-const NO_SWIPE_SELECTOR =
+const EDITABLE =
   'textarea, select, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"])';
 
 const START_DISTANCE = 10;
 const TRIGGER_RATIO = 0.35;
-const FLING_VELOCITY = 0.6; // px per ms
+/** px/ms */
+const FLING_VELOCITY = 0.6;
 
 interface Gesture {
   pointerId: number;
@@ -50,7 +48,6 @@ export default function Swipeable({
   const [swiping, setSwiping] = useState(false);
 
   const constrain = (d: number) => {
-    // Resist movement in directions without an action
     if ((d > 0 && !right) || (d < 0 && !left)) return d * 0.15;
     return d;
   };
@@ -79,7 +76,7 @@ export default function Swipeable({
       setDx(Math.sign(dx) * width * 1.05);
       setTimeout(() => {
         action.onSwipe();
-        // If the card stays mounted (e.g. undone quickly), reset its position
+        // Reset in case the card stays mounted, e.g. after an undo
         setAnimating(false);
         setDx(0);
       }, 160);
@@ -102,11 +99,8 @@ export default function Swipeable({
       )}
       onPointerDown={e => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        const target = e.target as HTMLElement;
-        if (target.closest('[data-no-swipe]')) return;
-        // Don't hijack drags inside a field being edited (text selection,
-        // cursor movement); unfocused fields can still be swiped across.
-        const field = target.closest(NO_SWIPE_SELECTOR);
+        // Drags in a focused field select text instead of swiping
+        const field = (e.target as HTMLElement).closest(EDITABLE);
         if (field && field === document.activeElement) return;
         gesture.current = {
           pointerId: e.pointerId,

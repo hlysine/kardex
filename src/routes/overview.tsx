@@ -1,45 +1,49 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useAtom, useAtomValue } from 'jotai';
 import { FaArrowRight, FaCheckDouble, FaChevronDown } from 'react-icons/fa';
+import BedEquation from '../components/BedEquation';
+import { BedGrid } from '../components/BedMap';
+import { CardPage, EmptyState } from '../components/CardPage';
+import { TaskRow } from '../components/TaskList';
+import { buildBedSlots } from '../model/beds';
 import {
   cardLabel,
   cardSnippet,
-  sortConsults,
-  sortDischarged,
-  sortInhouse,
-  sortRejected,
+  openTasks,
   StatusLabels,
   StatusRoutes,
-  toggleTask,
-  useCards,
   type PatientCard,
-} from '../data/cards';
+} from '../model/card';
+import { addInhousePatient } from '../state/cardActions';
 import {
+  consultCardsAtom,
+  dischargedCardsAtom,
+  inhouseCardsAtom,
+  rejectedCardsAtom,
+  toggleTask,
+} from '../state/cards';
+import { useCapacity } from '../state/settings';
+import { store } from '../state/store';
+import {
+  overviewMapOpenAtom,
+  rejectedOpenAtom,
   requestCardFocus,
-  setOverviewMapOpen,
-  setRejectedOpen,
   showToast,
-  useOverviewMapOpen,
-} from '../data/ui';
-import { addInhousePatient } from '../data/cardActions';
-import BedEquation from '../components/BedEquation';
-import { BedGrid, buildBedSlots } from '../components/BedMap';
-import { useCapacity } from '../components/SettingsContext';
-import { CardPage, EmptyState } from '../components/CardPage';
+} from '../state/ui';
 import { cn } from '../utils/uiUtils';
-import { TaskRow } from '../components/TaskList';
 
-function BedStatus({ cards }: { cards: PatientCard[] }) {
+function BedStatus() {
   const navigate = useNavigate();
+  const inhouse = useAtomValue(inhouseCardsAtom);
   const { physical: capacity } = useCapacity();
-  const open = useOverviewMapOpen();
-  const inhouse = sortInhouse(cards.filter(c => c.status === 'inhouse'));
+  const [open, setOpen] = useAtom(overviewMapOpenAtom);
 
   return (
     <div className="bg-base-100 rounded-box border border-base-300 shadow-sm flex flex-col">
       <button
         type="button"
         className="flex flex-col gap-2 p-3 pb-2 text-left rounded-box"
-        onClick={() => setOverviewMapOpen(!open)}
+        onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
         <span className="flex items-center justify-between w-full">
@@ -78,11 +82,9 @@ function BedStatus({ cards }: { cards: PatientCard[] }) {
 
 function TaskGroup({ card }: { card: PatientCard }) {
   const navigate = useNavigate();
-  const tasks = card.tasks.filter(t => t.completedAt === null);
-  const snippet = cardSnippet(card);
 
   const jump = () => {
-    if (card.status === 'rejected') setRejectedOpen(true);
+    if (card.status === 'rejected') store.set(rejectedOpenAtom, true);
     requestCardFocus(card.id);
     void navigate({ to: StatusRoutes[card.status] });
   };
@@ -108,12 +110,12 @@ function TaskGroup({ card }: { card: PatientCard }) {
           {StatusLabels[card.status]}
         </span>
         <span className="text-sm text-base-content/50 truncate flex-1">
-          {snippet}
+          {cardSnippet(card)}
         </span>
         <FaArrowRight className="shrink-0 text-base-content/50" />
       </button>
       <ul className="flex flex-col divide-y divide-base-200 px-1">
-        {tasks.map(task => (
+        {openTasks(card).map(task => (
           <TaskRow
             key={task.id}
             cardId={card.id}
@@ -132,24 +134,17 @@ function TaskGroup({ card }: { card: PatientCard }) {
 }
 
 function OverviewPage() {
-  const cards = useCards();
-  const ordered = [
-    ...sortInhouse(cards.filter(c => c.status === 'inhouse')),
-    ...sortConsults(cards.filter(c => c.status === 'consult')),
-    ...sortDischarged(cards.filter(c => c.status === 'discharged')),
-    ...sortRejected(cards.filter(c => c.status === 'rejected')),
-  ];
-  const withTasks = ordered.filter(c =>
-    c.tasks.some(t => t.completedAt === null)
-  );
-  const taskCount = withTasks.reduce(
-    (n, c) => n + c.tasks.filter(t => t.completedAt === null).length,
-    0
-  );
+  const withTasks = [
+    ...useAtomValue(inhouseCardsAtom),
+    ...useAtomValue(consultCardsAtom),
+    ...useAtomValue(dischargedCardsAtom),
+    ...useAtomValue(rejectedCardsAtom),
+  ].filter(c => openTasks(c).length > 0);
+  const taskCount = withTasks.reduce((n, c) => n + openTasks(c).length, 0);
 
   return (
     <CardPage>
-      <BedStatus cards={cards} />
+      <BedStatus />
       <h2 className="font-semibold text-sm text-base-content/70 px-1 mt-2">
         Outstanding tasks ({taskCount})
       </h2>

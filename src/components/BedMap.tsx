@@ -1,55 +1,12 @@
+import { useAtomValue } from 'jotai';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { FaPlus } from 'react-icons/fa';
-import { cardIcuDays, toDateString, type PatientCard } from '../data/cards';
-import { useMinute } from '../data/ui';
+import type { BedSlot, BedState } from '../model/beds';
+import { openTasks, type PatientCard } from '../model/card';
+import { cardIcuDays } from '../model/dates';
+import { todayAtom } from '../state/ui';
 import { cn } from '../utils/uiUtils';
 import BedEquation from './BedEquation';
-
-// ── Model ─────────────────────────────────────────────────────────────────────
-
-export type BedState = 'empty' | 'occupied' | 'planned' | 'clash';
-
-export interface BedSlot {
-  bed: number;
-  /** In-house cards in this bed, in list order */
-  cards: PatientCard[];
-  state: BedState;
-}
-
-/**
- * One slot per bed from 1 to the physical bed count, extended to cover any
- * occupied bed numbers outside that range.
- */
-export function buildBedSlots(
-  cards: PatientCard[],
-  capacity: number | null
-): BedSlot[] {
-  const byBed = new Map<number, PatientCard[]>();
-  for (const c of cards) {
-    if (c.bed === null) continue;
-    byBed.set(c.bed, [...(byBed.get(c.bed) ?? []), c]);
-  }
-  const beds = [...byBed.keys()];
-  const first = Math.min(1, ...beds);
-  const last = Math.max(capacity ?? 0, ...beds, 0);
-  const slots: BedSlot[] = [];
-  for (let bed = first; bed <= last; bed++) {
-    const here = byBed.get(bed) ?? [];
-    slots.push({
-      bed,
-      cards: here,
-      state:
-        here.length === 0
-          ? 'empty'
-          : here.length > 1
-            ? 'clash'
-            : here[0].plannedDischarge
-              ? 'planned'
-              : 'occupied',
-    });
-  }
-  return slots;
-}
 
 const DOT: Record<BedState, string> = {
   empty: 'bg-base-content/15',
@@ -75,18 +32,12 @@ const LEGEND: { label: string; className: string }[] = [
   { label: 'Free', className: DOT.empty },
 ];
 
-/** A scrub target: a bed slot, or the unassigned group */
 export type BedTarget = { bed: number } | { unassigned: true };
 
-// ── Expanded grid ─────────────────────────────────────────────────────────────
-
-/**
- * Activates on pointer release instead of waiting for 'click', which some
- * mobile browsers swallow right after a gesture (e.g. the pull that opened
- * the map). 'click' still handles keyboard activation.
- */
+// Fires on pointerup because some mobile browsers drop the click that follows a
+// gesture (such as the pull that opened the map). Tap state is kept on the
+// element so a re-render mid-tap doesn't lose it.
 function tapProps(onTap: () => void) {
-  // State lives on the element so it survives re-renders mid-tap
   return {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       const el = e.currentTarget;
@@ -109,9 +60,6 @@ function tapProps(onTap: () => void) {
     },
   };
 }
-function openTasks(card: PatientCard) {
-  return card.tasks.filter(t => t.completedAt === null).length;
-}
 
 function BedCell({
   slot,
@@ -124,7 +72,7 @@ function BedCell({
 }) {
   const card = slot.cards[0] as PatientCard | undefined;
   const days = card ? cardIcuDays(card, today) : null;
-  const tasks = slot.cards.reduce((n, c) => n + openTasks(c), 0);
+  const tasks = slot.cards.reduce((n, c) => n + openTasks(c).length, 0);
   return (
     <button
       type="button"
@@ -158,10 +106,7 @@ function BedCell({
   );
 }
 
-/**
- * Grid of all beds plus patients without a bed. Tapping an occupied bed
- * calls onJump; tapping a free bed calls onAdd.
- */
+/** Tapping an occupied bed calls `onJump`; tapping a free bed calls `onAdd` */
 export function BedGrid({
   slots,
   unassigned,
@@ -175,8 +120,7 @@ export function BedGrid({
   onJump: (card: PatientCard) => void;
   onAdd: (bed: number) => void;
 }) {
-  // Re-renders every minute so day counts roll over at midnight
-  const today = toDateString(new Date(useMinute()));
+  const today = useAtomValue(todayAtom);
   const cols = Math.min(8, Math.max(5, Math.ceil(slots.length / 4)));
 
   return (
@@ -193,7 +137,7 @@ export function BedGrid({
               today={today}
               onSelect={() => {
                 if (slot.cards.length === 0) onAdd(slot.bed);
-                // For a clash, go to the card that needs relocating
+                // In a clash, the last card is the one that lost the bed
                 else onJump(slot.cards[slot.cards.length - 1]);
               }}
             />
@@ -238,20 +182,17 @@ export function BedGrid({
   );
 }
 
-// ── Strip with pull-down panel ────────────────────────────────────────────────
-
-/** Imperative API so the card list can drive the pull-down too */
+/** Lets the card list drive the pull-down panel */
 export interface BedMapControl {
-  /** y and t (event timeStamp) of the pointer */
+  /** `t` is the event's timeStamp */
   pullStart: (y: number, t: number) => void;
   pullMove: (y: number, t: number) => void;
   pullEnd: () => void;
   close: () => void;
 }
 
-/** Movement before a press becomes a scrub or a pull */
 const SLOP = 8;
-/** px per ms; a faster release settles in the direction of the flick */
+/** px/ms */
 const FLING = 0.4;
 const EASE = 'height 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
 
@@ -273,12 +214,9 @@ export default function BedMap({
   slots: BedSlot[];
   unassigned: PatientCard[];
   capacity: number | null;
-  /** Beds whose cards are currently on screen */
   visibleBeds: Set<number>;
-  /** The strip is stuck to the top of the list */
   stuck: boolean;
   controlRef: React.RefObject<BedMapControl | null>;
-  /** Scroll the list to where this target sits */
   onScrub: (target: BedTarget) => void;
   onJump: (card: PatientCard) => void;
   onAdd: (bed: number) => void;
@@ -293,7 +231,6 @@ export default function BedMap({
     null
   );
 
-  // ── Panel height, set directly on the DOM so dragging doesn't re-render
   const pull = useRef<{
     y0: number;
     h0: number;
@@ -318,7 +255,7 @@ export default function BedMap({
   const settle = (toOpen: boolean) => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    // Animating from 'auto' needs a concrete starting height
+    // Transitions can't start from height: auto
     if (wrap.style.height === 'auto') {
       setHeight(currentHeight(), false);
       void wrap.offsetHeight;
@@ -349,7 +286,6 @@ export default function BedMap({
     pull.current = null;
     if (!p) return;
     const full = fullHeight();
-    // Opening needs a third of the way; closing needs two thirds back
     let toOpen = currentHeight() > (p.h0 > 0 ? full * (2 / 3) : full / 3);
     if (Math.abs(p.v) > FLING) toOpen = p.v > 0;
     settle(toOpen);
@@ -376,7 +312,6 @@ export default function BedMap({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // ── Scrubbing along the dots
   const scrubAt = (clientX: number) => {
     const row = rowRef.current?.getBoundingClientRect();
     const grid = gridRef.current?.getBoundingClientRect();
@@ -409,9 +344,6 @@ export default function BedMap({
     onScrub(target);
   };
 
-  // ── One press handler for the dots and both pills.
-  // Vertical drag = pull the panel; horizontal drag on dots = scrub; tap =
-  // jump (dots) or toggle (pill).
   const press = useRef<{
     id: number;
     x: number;
@@ -458,7 +390,6 @@ export default function BedMap({
       if (p.mode === 'pull') pullEnd();
       else if (p.mode === 'scrub') setBubble(null);
       else if (p.scrub) {
-        // Tap on the dots: jump there, flashing the bed label briefly
         if (open) settle(false);
         scrubAt(e.clientX);
         clearTimeout(bubbleTimer.current);
@@ -488,7 +419,6 @@ export default function BedMap({
       data-expanded="0"
       className={cn(
         'group sticky top-0 z-30 -mx-2 select-none transition-[background-color,box-shadow]',
-        // Blends into the page under the title; solid once stuck or opened
         stuck
           ? 'bg-base-300 shadow-md'
           : 'bg-transparent data-[expanded=1]:bg-base-300'
@@ -550,7 +480,6 @@ export default function BedMap({
             </span>
           )}
         </div>
-        {/* Pull indicator; hidden while the panel (with its own) is out */}
         <div
           {...pillProps}
           className={cn(
@@ -562,14 +491,12 @@ export default function BedMap({
         </div>
       </div>
 
-      {/* Panel slides out between the dots and the pill */}
       <div className="absolute inset-x-0 top-9 pointer-events-none group-data-[expanded=1]:pointer-events-auto">
         <div
           ref={wrapRef}
           className="overflow-hidden bg-base-300"
           style={{ height: 0 }}
           onTransitionEnd={e => {
-            // Once fully open, follow content size changes
             if (e.target === e.currentTarget && open) setHeight('auto', false);
           }}
         >

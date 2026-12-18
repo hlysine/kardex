@@ -1,13 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useAtom, useAtomValue } from 'jotai';
 import { FaChevronDown, FaChevronRight, FaUserMd } from 'react-icons/fa';
-import {
-  addCard,
-  newCard,
-  sortConsults,
-  sortRejected,
-  useCards,
-} from '../data/cards';
-import { requestCardFocus, setRejectedOpen, useRejectedOpen } from '../data/ui';
 import {
   AddCardButton,
   CardPage,
@@ -15,12 +8,15 @@ import {
   PageTitle,
 } from '../components/CardPage';
 import PatientCard from '../components/PatientCard';
+import { newCard } from '../model/card';
+import { addAndEdit } from '../state/cardActions';
+import { consultCardsAtom, rejectedCardsAtom } from '../state/cards';
+import { rejectedOpenAtom } from '../state/ui';
 
 function ConsultsPage() {
-  const cards = useCards();
-  const consults = sortConsults(cards.filter(c => c.status === 'consult'));
-  const rejected = sortRejected(cards.filter(c => c.status === 'rejected'));
-  const rejectedOpen = useRejectedOpen();
+  const consults = useAtomValue(consultCardsAtom);
+  const rejected = useAtomValue(rejectedCardsAtom);
+  const [rejectedOpen, setRejectedOpen] = useAtom(rejectedOpenAtom);
 
   return (
     <>
@@ -59,11 +55,7 @@ function ConsultsPage() {
       </CardPage>
       <AddCardButton
         label="Add consult"
-        onClick={() => {
-          const card = newCard('consult');
-          addCard(card);
-          requestCardFocus(card.id, true);
-        }}
+        onClick={() => addAndEdit(newCard('consult'))}
       />
     </>
   );

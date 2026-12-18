@@ -1,7 +1,8 @@
-import { dismissToast, useToast } from '../data/ui';
+import { useAtomValue } from 'jotai';
+import { dismissToast, toastAtom } from '../state/ui';
 
 export default function UndoToast() {
-  const toast = useToast();
+  const toast = useAtomValue(toastAtom);
   if (!toast) return null;
   return (
     <div

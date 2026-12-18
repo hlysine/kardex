@@ -1,15 +1,10 @@
 /**
- * End-to-end encryption for quick transfer.
- *
- * Each upload is encrypted with a fresh random AES-256-GCM key. Only the
- * ciphertext goes to the server; the key travels in the URL fragment of the
- * QR code link (#k=...), which browsers never send to servers.
+ * End-to-end encryption for quick transfer: AES-256-GCM with a fresh key per
+ * upload. Only the ciphertext is uploaded; the key is shared via the QR code.
  */
 
 const ALGORITHM = 'AES-GCM';
 const IV_BYTES = 12;
-
-/** Marker for encrypted payloads stored on the server */
 const ENVELOPE_TAG = 'kardex-e2e';
 
 export class EncryptionUnsupportedError extends Error {
@@ -23,10 +18,8 @@ export class EncryptionUnsupportedError extends Error {
 /** Web Crypto is only available in secure contexts (HTTPS or localhost) */
 export function isEncryptionSupported(): boolean {
   return (
-    typeof window !== 'undefined' &&
     window.isSecureContext &&
-    typeof crypto !== 'undefined' &&
-    typeof crypto.getRandomValues === 'function' &&
+    typeof crypto?.getRandomValues === 'function' &&
     typeof crypto.subtle?.encrypt === 'function' &&
     typeof crypto.subtle?.generateKey === 'function'
   );
@@ -36,11 +29,9 @@ function requireSupport() {
   if (!isEncryptionSupported()) throw new EncryptionUnsupportedError();
 }
 
-// ── base64url ─────────────────────────────────────────────────────────────────
-
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
-  // Chunked to avoid call stack limits on large payloads
+  // Chunked: spreading a large array into fromCharCode overflows the stack
   for (let i = 0; i < bytes.length; i += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   }
@@ -58,8 +49,6 @@ function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-// ── Encrypt / decrypt ─────────────────────────────────────────────────────────
-
 interface Envelope {
   t: typeof ENVELOPE_TAG;
   v: 1;
@@ -67,14 +56,10 @@ interface Envelope {
   ct: string;
 }
 
-export interface Encrypted {
-  /** String to upload: ciphertext only */
-  body: string;
-  /** Key to share out-of-band (in the QR link fragment) */
-  key: string;
-}
-
-export async function encrypt(plaintext: string): Promise<Encrypted> {
+/** `body` is safe to upload; `key` must only travel with the link */
+export async function encrypt(
+  plaintext: string
+): Promise<{ body: string; key: string }> {
   requireSupport();
   const key = await crypto.subtle.generateKey(
     { name: ALGORITHM, length: 256 },
@@ -119,14 +104,13 @@ export async function decrypt(body: string, key: string): Promise<string> {
       false,
       ['decrypt']
     );
-    const pt = await crypto.subtle.decrypt(
+    const plaintext = await crypto.subtle.decrypt(
       { name: ALGORITHM, iv: fromBase64Url(envelope.iv) },
       cryptoKey,
       fromBase64Url(envelope.ct)
     );
-    return new TextDecoder().decode(pt);
+    return new TextDecoder().decode(plaintext);
   } catch {
-    // Wrong key, or the data was tampered with (GCM authentication failed)
     throw new Error(
       'Could not decrypt the transfer. Rescan the QR code or copy the full link.'
     );

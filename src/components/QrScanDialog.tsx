@@ -5,14 +5,14 @@ import {
   type IDetectedBarcode,
   type IScannerError,
 } from '@yudiel/react-qr-scanner';
-// Bundled so scanning works offline and nothing is fetched from a CDN
 import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 import { useState, type ComponentProps } from 'react';
 import { FaQrcode } from 'react-icons/fa';
 import { parseTransferLink } from '../utils/quickTransfer';
 import Modal from './Modal';
 
-// Only used where the browser lacks a native BarcodeDetector
+// The polyfill decoder (used without a native BarcodeDetector) otherwise loads
+// from a CDN, which breaks offline use
 prepareZXingModule({
   overrides: {
     locateFile: (path: string, prefix: string) =>
@@ -20,10 +20,9 @@ prepareZXingModule({
   },
 });
 
-// Stable references: the scanner restarts the camera when these change
+// The scanner restarts the camera when these props change identity
 const FORMATS: ComponentProps<typeof Scanner>['formats'] = ['qr_code'];
-// The library's defaults demand at least 640x640, which some webcams can't
-// provide; ask for HD but accept anything.
+// Replaces the library default of min 640x640, which some webcams can't meet
 const CONSTRAINTS: MediaTrackConstraints = {
   facingMode: 'environment',
   width: { ideal: 1280 },
@@ -41,7 +40,7 @@ const ERROR_TEXT: Partial<Record<IScannerError['kind'], string>> = {
   unsupported: 'This browser cannot access the camera.',
 };
 
-/** Camera scanner that only reacts to quick transfer QR codes */
+/** Ignores every QR code except quick transfer links */
 export default function QrScanDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +50,7 @@ export default function QrScanDialog({ onClose }: { onClose: () => void }) {
     if (found) return;
     for (const code of codes) {
       const transfer = parseTransferLink(code.rawValue);
-      if (!transfer) continue; // Not a Kardex transfer: ignore silently
+      if (!transfer) continue;
       setFound(true);
       navigator.vibrate?.(40);
       onClose();

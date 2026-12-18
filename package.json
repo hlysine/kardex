@@ -16,6 +16,7 @@
     "@yudiel/react-qr-scanner": "^2.6.0",
     "clsx": "^2.1.1",
     "idb": "^8.0.4",
+    "jotai": "^3.1.0",
     "markdown-to-jsx": "^7.7.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

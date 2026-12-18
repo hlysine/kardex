@@ -1,10 +1,9 @@
-import { memo } from 'react';
+import { useAtomValue } from 'jotai';
 import { FaCloudDownloadAlt } from 'react-icons/fa';
-import { applyUpdate, useNeedRefresh } from '../utils/pwa';
+import { applyUpdate, needRefreshAtom } from '../state/pwa';
 
-export default memo(function PWAPrompt() {
-  const needRefresh = useNeedRefresh();
-  if (!needRefresh) return null;
+export default function PWAPrompt() {
+  if (!useAtomValue(needRefreshAtom)) return null;
   return (
     <button
       type="button"
@@ -16,4 +15,4 @@ export default memo(function PWAPrompt() {
       <FaCloudDownloadAlt size={24} />
     </button>
   );
-});
+}

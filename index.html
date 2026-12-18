@@ -33,9 +33,9 @@
 
     <title>Kardex</title>
     <script>
-      // Recovery if the app's scripts fail to load (e.g. a cached page that
-      // points to files from an older deploy): drop the service worker and its
-      // caches, then reload once. Patient data (IndexedDB) is not touched.
+      // Runs before the app so it can recover when the app's own scripts fail
+      // to load: drops the service worker and caches, then reloads once.
+      // Patient data in IndexedDB is kept. Exposed as window.__kardexRecover.
       (function () {
         var KEY = 'kardex-recovery';
         var recovering = false;
@@ -43,7 +43,6 @@
           if (recovering) return;
           recovering = true;
           if (sessionStorage.getItem(KEY)) {
-            // Already tried this session: show a message instead of looping
             document.addEventListener('DOMContentLoaded', function () {
               document.body.innerHTML =
                 '<div style="font-family:sans-serif;padding:2rem;text-align:center">' +
@@ -85,7 +84,7 @@
           },
           true
         );
-        // A successful start clears the flag (see main.tsx)
+        // main.tsx clears KEY once the app starts
       })();
     </script>
   </head>

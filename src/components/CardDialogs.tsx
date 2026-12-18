@@ -1,19 +1,12 @@
+import { useAtomValue } from 'jotai';
 import { useState, type ReactNode } from 'react';
-import {
-  getCards,
-  icuDays,
-  toDateString,
-  todayString,
-  updateCard,
-  type PatientCard,
-} from '../data/cards';
+import type { PatientCard } from '../model/card';
+import { icuDays, toDateTimeLocal, todayString } from '../model/dates';
+import { inhouseCardsAtom, updateCard } from '../state/cards';
 import { cn } from '../utils/uiUtils';
 import Modal from './Modal';
 
-/**
- * Bed number entry. Saving with an empty box means "no bed assigned".
- * Nothing is changed unless Save is pressed.
- */
+/** Saving an empty box means no bed is assigned */
 export function BedDialog({
   bed: initial,
   cardId,
@@ -22,22 +15,21 @@ export function BedDialog({
   onClose,
 }: {
   bed: number | null;
-  /** Card being edited, excluded from the occupancy check */
+  /** Excluded from the occupancy check */
   cardId?: string;
-  /** Warn when the bed is taken by another in-house patient */
+  /** Warn when another in-house patient has the bed */
   checkOccupied: boolean;
   onSave: (bed: number | null) => void;
   onClose: () => void;
 }) {
+  const inhouse = useAtomValue(inhouseCardsAtom);
   const [value, setValue] = useState(initial?.toString() ?? '');
   const bed = /^\d+$/.test(value.trim()) ? Number(value.trim()) : null;
   const occupied =
     checkOccupied &&
     bed !== null &&
     bed !== initial &&
-    getCards().some(
-      c => c.id !== cardId && c.status === 'inhouse' && c.bed === bed
-    );
+    inhouse.some(c => c.id !== cardId && c.bed === bed);
 
   return (
     <Modal onClose={onClose} className="max-w-xs">
@@ -161,13 +153,6 @@ export function DatesDialog({
       </form>
     </Modal>
   );
-}
-
-function toDateTimeLocal(time: number) {
-  const d = new Date(time);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${toDateString(d)}T${hh}:${mm}`;
 }
 
 export function ConsultTimeDialog({

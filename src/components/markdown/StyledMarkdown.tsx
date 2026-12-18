@@ -2,7 +2,7 @@ import { memo } from 'react';
 import Markdown from 'markdown-to-jsx';
 import './styledMarkdown.css';
 
-export interface MarkdownProps {
+interface MarkdownProps {
   children: string;
 }
 

@@ -1,22 +1,19 @@
-import { memo, useEffect } from 'react';
+import { useEffect } from 'react';
 import { FaRegMoon } from 'react-icons/fa';
 import { IoSunnyOutline } from 'react-icons/io5';
-import { useSettings } from './SettingsContext';
+import { useSetting } from '../state/settings';
 
-/**
- * Applies the theme to the whole document. Rendered once at the root, so it
- * works on pages without a header (where the toggle isn't shown).
- */
+/** Applies the theme to the document; render once at the root */
 export function ThemeApplier() {
-  const [isDark] = useSettings('isDark');
+  const [isDark] = useSetting('isDark');
   useEffect(() => {
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
   }, [isDark]);
   return null;
 }
 
-export default memo(function ThemeToggle() {
-  const [isDark, setIsDark] = useSettings('isDark');
+export default function ThemeToggle() {
+  const [isDark, setIsDark] = useSetting('isDark');
   return (
     <label className="swap swap-rotate" aria-label="Toggle dark mode">
       <input
@@ -24,14 +21,12 @@ export default memo(function ThemeToggle() {
         checked={isDark}
         onChange={() => setIsDark(!isDark)}
       />
-
       <div className="swap-on p-2 fill-current">
         <FaRegMoon className="h-6 w-6" />
       </div>
-
       <div className="swap-off p-2 fill-current">
         <IoSunnyOutline className="h-6 w-6" />
       </div>
     </label>
   );
-});
+}

@@ -26,7 +26,6 @@ export default function AutoTextarea({
       el.style.height = `${el.scrollHeight}px`;
     };
     resize();
-    // Re-fit when the width changes (text rewraps)
     let width = el.clientWidth;
     const observer = new ResizeObserver(() => {
       if (el.clientWidth === width) return;

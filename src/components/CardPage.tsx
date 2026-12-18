@@ -1,20 +1,19 @@
+import { useAtomValue } from 'jotai';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import { FaPlus } from 'react-icons/fa';
-import { useCardsLoaded } from '../data/cards';
+import { cardsLoadedAtom } from '../state/cards';
 
-/** Downward movement at the top of the list before a pull starts */
 const PULL_SLOP = 10;
 
-/** Elements that handle their own touches (e.g. the bed map) */
+/** Elements that handle their own touches */
 const OWN_GESTURES = '[data-bedmap]';
 
-export interface PullHandlers {
+interface PullHandlers {
   start: (y: number, t: number) => void;
   move: (y: number, t: number) => void;
   end: () => void;
 }
 
-/** Scrollable page container for a list of cards */
 export function CardPage({
   children,
   scrollRef,
@@ -25,15 +24,15 @@ export function CardPage({
 }: {
   children: ReactNode;
   scrollRef?: RefObject<HTMLDivElement | null>;
-  /** Keep content clear of the status bar (when there is no header) */
+  /** Pad for the status bar when there is no header */
   safeTop?: boolean;
-  /** User touched or focused something in the list */
+  /** Touch or focus inside the list */
   onInteract?: () => void;
-  /** Pulling down while scrolled to the top is forwarded here */
+  /** Receives downward drags that start while scrolled to the top */
   pull?: PullHandlers;
   onScroll?: () => void;
 }) {
-  const loaded = useCardsLoaded();
+  const loaded = useAtomValue(cardsLoadedAtom);
   const touch = useRef<{ y: number; active: boolean } | null>(null);
   const ownGesture = (e: { target: EventTarget }) =>
     !!(e.target as HTMLElement).closest?.(OWN_GESTURES);
@@ -61,7 +60,6 @@ export function CardPage({
         const y = e.touches[0].clientY;
         if (!t.active) {
           if (y - t.y < PULL_SLOP) {
-            // Scrolling the other way: not a pull
             if (y < t.y) touch.current = null;
             return;
           }
@@ -90,7 +88,7 @@ export function CardPage({
   );
 
   if (!safeTop) return list;
-  // The inset sits outside the scroller so sticky content stops below it
+  // Outside the scroller so sticky content stops below the status bar
   return (
     <>
       <div className="h-[env(safe-area-inset-top)] bg-base-200 shrink-0" />
@@ -99,10 +97,6 @@ export function CardPage({
   );
 }
 
-/**
- * Large title at the top of a list. It scrolls away with the cards, and while
- * at the top it pushes the first card down to within thumb reach.
- */
 export function PageTitle({
   title,
   subtitle,

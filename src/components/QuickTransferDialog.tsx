@@ -1,3 +1,4 @@
+import { useAtomValue } from 'jotai';
 import { useCallback, useEffect, useState } from 'react';
 import { QRCode } from 'react-qr-code';
 import {
@@ -6,8 +7,9 @@ import {
   FaLock,
   FaUserSecret,
 } from 'react-icons/fa';
-import { cardLabel, useCards, type CardStatus } from '../data/cards';
-import { closeTransfer, useTransferRequest } from '../data/ui';
+import { cardLabel, type CardStatus } from '../model/card';
+import { cardsAtom } from '../state/cards';
+import { closeTransfer, transferRequestAtom } from '../state/ui';
 import {
   buildImportLink,
   exportData,
@@ -41,7 +43,7 @@ const TabGroups: {
 ];
 
 function TransferDialog({ cardIds }: { cardIds: string[] | null }) {
-  const cards = useCards();
+  const cards = useAtomValue(cardsAtom);
   const [groups, setGroups] = useState<string[]>(
     TabGroups.filter(g => g.default).map(g => g.key)
   );
@@ -65,7 +67,6 @@ function TransferDialog({ cardIds }: { cardIds: string[] | null }) {
   const upload = useCallback(async (opts: ExportOptions) => {
     setUploading(true);
     try {
-      // Encrypts first; throws before any network request if it can't
       setTransfer(await uploadData(exportData(opts)));
       setError(null);
       return true;
@@ -77,23 +78,20 @@ function TransferDialog({ cardIds }: { cardIds: string[] | null }) {
     }
   }, []);
 
-  // Data expires after 10 minutes, so re-upload every minute to keep the
-  // QR code pointing at a fresh ID (and include the latest edits).
-  const [frozen, setFrozen] = useState<ExportOptions | null>(null);
+  // Uploads expire after 10 minutes, so the QR code is refreshed while open
+  const [uploaded, setUploaded] = useState<ExportOptions | null>(null);
   useEffect(() => {
-    if (!frozen) return;
-    const interval = setInterval(() => void upload(frozen), 60_000);
+    if (!uploaded) return;
+    const interval = setInterval(() => void upload(uploaded), 60_000);
     return () => clearInterval(interval);
-  }, [frozen, upload]);
+  }, [uploaded, upload]);
 
   const copyLink = async (link: string) => {
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard unavailable
-    }
+    } catch {}
   };
 
   const link = transfer ? buildImportLink(transfer.id, transfer.key) : null;
@@ -210,8 +208,7 @@ function TransferDialog({ cardIds }: { cardIds: string[] | null }) {
               disabled={!canUpload || !encryptionSupported}
               onClick={() => {
                 void upload(options).then(ok => {
-                  // Keep refreshing only once the first upload worked
-                  if (ok) setFrozen(options);
+                  if (ok) setUploaded(options);
                 });
               }}
             >
@@ -227,9 +224,9 @@ function TransferDialog({ cardIds }: { cardIds: string[] | null }) {
   );
 }
 
-/** Rendered once at the root; opened via openTransfer() */
+/** Render once at the root; open with `openTransfer()` */
 export default function QuickTransferDialog() {
-  const request = useTransferRequest();
+  const request = useAtomValue(transferRequestAtom);
   if (!request) return null;
   return <TransferDialog cardIds={request.cardIds} />;
 }

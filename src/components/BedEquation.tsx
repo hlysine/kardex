@@ -1,6 +1,8 @@
-import { useCards } from '../data/cards';
+import { useAtomValue } from 'jotai';
+import { bedStatus } from '../model/beds';
+import { cardsAtom } from '../state/cards';
+import { useCapacity } from '../state/settings';
 import { cn } from '../utils/uiUtils';
-import { useCapacity } from './SettingsContext';
 
 function Term({
   value,
@@ -55,27 +57,20 @@ function Operator({
   );
 }
 
-/**
- * Bed status as an equation:
- * in-house − planned discharges + consults = beds needed (of operational
- * capacity)
- */
 export default function BedEquation({
   compact = false,
 }: {
   compact?: boolean;
 }) {
-  const cards = useCards();
+  const { inhouse, planned, consults, needed } = bedStatus(
+    useAtomValue(cardsAtom)
+  );
   const { operational: capacity } = useCapacity();
-  const inhouse = cards.filter(c => c.status === 'inhouse');
-  const planned = inhouse.filter(c => c.plannedDischarge).length;
-  const consults = cards.filter(c => c.status === 'consult').length;
-  const total = inhouse.length - planned + consults;
-  const over = capacity !== null && total > capacity;
+  const over = capacity !== null && needed > capacity;
 
   return (
     <div className="flex items-start justify-between gap-1">
-      <Term compact={compact} value={inhouse.length} label="In-house" />
+      <Term compact={compact} value={inhouse} label="In-house" />
       <Operator compact={compact}>−</Operator>
       <Term
         compact={compact}
@@ -93,7 +88,7 @@ export default function BedEquation({
       <Operator compact={compact}>=</Operator>
       <Term
         compact={compact}
-        value={total}
+        value={needed}
         label={capacity === null ? 'Beds needed' : `of ${capacity} beds`}
         className={over ? 'text-error' : 'text-primary'}
       />

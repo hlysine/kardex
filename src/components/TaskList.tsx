@@ -1,19 +1,9 @@
 import { useState } from 'react';
 import { FaChevronDown, FaChevronRight, FaPlus } from 'react-icons/fa';
-import {
-  addTask,
-  removeTask,
-  toggleTask,
-  updateTask,
-  type PatientCard,
-  type Task,
-} from '../data/cards';
+import { openTasks, type PatientCard, type Task } from '../model/card';
+import { addTask, removeTask, toggleTask, updateTask } from '../state/cards';
 import { cn } from '../utils/uiUtils';
 
-/**
- * A single task: tap the checkbox to complete, tap the text to edit.
- * Rows are at least 32px tall so adjacent tasks are easy to hit on mobile.
- */
 export function TaskRow({
   cardId,
   task,
@@ -21,7 +11,7 @@ export function TaskRow({
 }: {
   cardId: string;
   task: Task;
-  /** Override the default toggle (e.g. to show an undo toast) */
+  /** Replaces the default toggle */
   onToggle?: () => void;
 }) {
   const done = task.completedAt !== null;
@@ -70,7 +60,7 @@ export function TaskRow({
 export default function TaskList({ card }: { card: PatientCard }) {
   const [text, setText] = useState('');
   const [showDone, setShowDone] = useState(false);
-  const active = card.tasks.filter(t => t.completedAt === null);
+  const active = openTasks(card);
   const done = card.tasks
     .filter(t => t.completedAt !== null)
     .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));

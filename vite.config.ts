@@ -17,7 +17,6 @@ const buildRef = new Intl.DateTimeFormat('en-GB', {
   .replace(/\//g, '-')
   .replace(',', '');
 
-// https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
     react({
@@ -33,12 +32,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.ico', '*.svg', '*.png'],
-      // Custom worker (src/sw.ts) so precache responses can be validated
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
       injectManifest: {
-        // Include the QR decoder (wasm) so scanning works offline
+        // wasm is the QR decoder, needed offline
         globPatterns: ['**/*.{js,css,html,wasm}'],
       },
       manifest: {
@@ -84,7 +82,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      // Shorthand for simple forwarding
+      // Local transfer service, used with VITE_TRANSFER_API_URL=/transfer
       '/transfer': {
         target: 'http://localhost:3000',
         changeOrigin: true,
