@@ -34,6 +34,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.ico', '*.svg', '*.png'],
       workbox: {
+        // Include the QR decoder (wasm) so scanning works offline
+        globPatterns: ['**/*.{js,css,html,wasm}'],
         navigateFallbackDenylist: [/^\/\.vite/],
         runtimeCaching: [
           {

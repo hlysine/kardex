@@ -4,8 +4,9 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { FaCog } from 'react-icons/fa';
+import { MdQrCodeScanner } from 'react-icons/md';
 import PWAPrompt from '../components/PWAPrompt';
 import ThemeToggle, { ThemeApplier } from '../components/ThemeToggle';
 import MouseDownLink from '../components/MouseDownLink';
@@ -87,6 +88,31 @@ function AutoPurge() {
 /** Only Overview and Settings have a header; other tabs use the full height */
 const HEADER_ROUTES = ['/overview', '/settings', '/import'];
 
+// Camera scanner and its decoder load only when first opened
+const QrScanDialog = lazy(() => import('../components/QrScanDialog'));
+
+function ScanButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-ghost btn-square"
+        onClick={() => setOpen(true)}
+        aria-label="Scan transfer QR code"
+        title="Scan transfer QR code"
+      >
+        <MdQrCodeScanner className="h-6 w-6" />
+      </button>
+      {open && (
+        <Suspense fallback={null}>
+          <QrScanDialog onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
 function Header() {
   const pathname = useRouterState({ select: s => s.location.pathname });
   if (!HEADER_ROUTES.some(r => pathname.startsWith(r))) return null;
@@ -98,6 +124,7 @@ function Header() {
       </MouseDownLink>
       <div className="flex gap-1 items-center">
         <PWAPrompt />
+        {pathname.startsWith('/overview') && <ScanButton />}
         <ThemeToggle />
         <MouseDownLink
           to="/settings"

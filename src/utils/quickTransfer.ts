@@ -44,6 +44,30 @@ export function readImportKey(): string {
   return new URLSearchParams(window.location.hash.slice(1)).get('k') ?? '';
 }
 
+/** A 256-bit key encoded as base64url without padding */
+const KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Recognises a quick transfer link from any origin (the app may be hosted
+ * in several places). Returns null for anything else.
+ */
+export function parseTransferLink(
+  text: string
+): { id: string; key: string } | null {
+  let url: URL;
+  try {
+    url = new URL(text.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (!/(^|\/)import\/?$/.test(url.pathname)) return null;
+  const id = url.searchParams.get('id');
+  const key = new URLSearchParams(url.hash.slice(1)).get('k');
+  if (!id || !key || !KEY_PATTERN.test(key)) return null;
+  return { id, key };
+}
+
 const TransferPayloadSchema = z.object({
   app: z.literal('kardex'),
   version: z.literal(1),
