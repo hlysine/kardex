@@ -9,9 +9,15 @@ import {
   type PatientCard,
 } from '../data/cards';
 import { z } from 'zod';
+import {
+  decrypt,
+  encrypt,
+  EncryptionUnsupportedError,
+  isEncryptionSupported,
+} from './e2e';
 
-/** Maximum payload accepted by the transfer service */
-export const MAX_TRANSFER_BYTES = 1024 * 1024;
+/** Maximum payload accepted by the transfer service (after encryption) */
+export const MAX_TRANSFER_BYTES = 50 * 1024 * 1024;
 
 /**
  * Base URL of the quick transfer cloud service (serverless function).
@@ -25,11 +31,17 @@ export function getTransferApiBase(): string {
 }
 
 /**
- * Link opened by the QR code on the receiving device.
- * On the deployed site this is /import?id=...
+ * Link opened by the QR code on the receiving device:
+ * /import?id=<server id>#k=<decryption key>
+ * The key is in the fragment, which browsers never send to any server.
  */
-export function buildImportLink(id: string): string {
-  return `${window.location.origin}/import?id=${encodeURIComponent(id)}`;
+export function buildImportLink(id: string, key: string): string {
+  return `${window.location.origin}/import?id=${encodeURIComponent(id)}#k=${key}`;
+}
+
+/** Reads the decryption key from the current URL fragment */
+export function readImportKey(): string {
+  return new URLSearchParams(window.location.hash.slice(1)).get('k') ?? '';
 }
 
 const TransferPayloadSchema = z.object({
@@ -102,11 +114,18 @@ export async function importData(json: string): Promise<ImportResult> {
 export interface TransferUpload {
   id: string;
   expiresAt: string;
+  /** Decryption key; never sent to the server */
+  key: string;
 }
 
-export async function uploadData(body: string): Promise<TransferUpload> {
+/**
+ * Encrypts and uploads. Throws (without uploading anything) if encryption
+ * is unavailable, so raw patient data never reaches the server.
+ */
+export async function uploadData(plaintext: string): Promise<TransferUpload> {
   const base = getTransferApiBase();
   if (!base) throw new Error('Transfer service is not configured.');
+  const { body, key } = await encrypt(plaintext);
   if (new Blob([body]).size > MAX_TRANSFER_BYTES) {
     throw new Error('Too much data to transfer. Try selecting fewer tabs.');
   }
@@ -116,17 +135,28 @@ export async function uploadData(body: string): Promise<TransferUpload> {
     body,
   });
   if (!res.ok) throw new Error(`Upload failed (${res.status}).`);
-  return (await res.json()) as TransferUpload;
+  const { id, expiresAt } = (await res.json()) as {
+    id: string;
+    expiresAt: string;
+  };
+  return { id, expiresAt, key };
 }
 
-export async function downloadData(id: string): Promise<string> {
+/** Downloads and decrypts a transfer */
+export async function downloadData(id: string, key: string): Promise<string> {
   const base = getTransferApiBase();
   if (!base) throw new Error('Transfer service is not configured.');
+  if (!key) {
+    throw new Error(
+      'The link is missing its decryption key. Rescan the QR code or copy the full link.'
+    );
+  }
+  if (!isEncryptionSupported()) throw new EncryptionUnsupportedError();
   const res = await fetch(`${base}/${encodeURIComponent(id)}`);
   if (!res.ok) {
     throw new Error(
       'Could not download the transfer. The link may have expired.'
     );
   }
-  return res.text();
+  return decrypt(await res.text(), key);
 }

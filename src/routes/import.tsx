@@ -6,15 +6,19 @@ import {
 import { useEffect, useState } from 'react';
 import { StatusRoutes } from '../data/cards';
 import { requestCardFocus, setRejectedOpen, showToast } from '../data/ui';
-import { downloadData, importData } from '../utils/quickTransfer';
+import {
+  downloadData,
+  importData,
+  readImportKey,
+} from '../utils/quickTransfer';
 import { settingsStore } from '../components/SettingsContext';
 
 // Shared across effect re-runs (StrictMode) so each transfer is imported once
 const imports = new Map<string, ReturnType<typeof importData>>();
-function importOnce(id: string) {
+function importOnce(id: string, key: string) {
   let p = imports.get(id);
   if (!p) {
-    p = downloadData(id).then(importData);
+    p = downloadData(id, key).then(importData);
     imports.set(id, p);
   }
   return p;
@@ -28,6 +32,17 @@ function ImportPage() {
   const { id } = useSearch({ from: '/import' });
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  // Captured once, then removed from the address bar and history
+  const [key] = useState(readImportKey);
+
+  useEffect(() => {
+    if (!window.location.hash) return;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      window.location.pathname + window.location.search
+    );
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,7 +52,7 @@ function ImportPage() {
         return;
       }
       try {
-        const { added, updated, cards } = await importOnce(id);
+        const { added, updated, cards } = await importOnce(id, key);
         if (cancelled) return;
         const skipped = cards.length - added - updated;
         showToast(
@@ -66,7 +81,7 @@ function ImportPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, navigate]);
+  }, [id, key, navigate]);
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-4 p-4 text-center">
