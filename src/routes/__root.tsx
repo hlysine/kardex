@@ -43,7 +43,7 @@ function Dock() {
     },
     '/overview': {
       n: useAtomValue(openTaskCountAtom),
-      className: 'badge-neutral',
+      className: 'badge-accent',
     },
   };
 

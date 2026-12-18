@@ -70,7 +70,12 @@ export default function BedEquation({
 
   return (
     <div className="flex items-start justify-between gap-1">
-      <Term compact={compact} value={inhouse} label="In-house" />
+      <Term
+        compact={compact}
+        value={inhouse}
+        label="In-house"
+        className="text-primary"
+      />
       <Operator compact={compact}>−</Operator>
       <Term
         compact={compact}
@@ -90,7 +95,7 @@ export default function BedEquation({
         compact={compact}
         value={needed}
         label={capacity === null ? 'Beds needed' : `of ${capacity} beds`}
-        className={over ? 'text-error' : 'text-primary'}
+        className={over ? 'text-error' : 'text-base-content'}
       />
     </div>
   );
