@@ -7,6 +7,16 @@ import './index.css';
 import { routeTree } from './routeTree.gen';
 import { setupLaunchQueue } from './utils/launchQueue';
 
+// The app started, so any earlier load-failure recovery worked
+sessionStorage.removeItem('kardex-recovery');
+
+// A lazy chunk (e.g. Settings, scanner) failed to load, usually because a
+// newer deploy removed it: recover the same way as a failed initial load
+window.addEventListener('vite:preloadError', event => {
+  event.preventDefault();
+  (window as Window & { __kardexRecover?: () => void }).__kardexRecover?.();
+});
+
 // Create a new router instance
 const router = createRouter({
   routeTree,

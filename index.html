@@ -32,6 +32,62 @@
     />
 
     <title>Kardex</title>
+    <script>
+      // Recovery if the app's scripts fail to load (e.g. a cached page that
+      // points to files from an older deploy): drop the service worker and its
+      // caches, then reload once. Patient data (IndexedDB) is not touched.
+      (function () {
+        var KEY = 'kardex-recovery';
+        var recovering = false;
+        function recover() {
+          if (recovering) return;
+          recovering = true;
+          if (sessionStorage.getItem(KEY)) {
+            // Already tried this session: show a message instead of looping
+            document.addEventListener('DOMContentLoaded', function () {
+              document.body.innerHTML =
+                '<div style="font-family:sans-serif;padding:2rem;text-align:center">' +
+                '<p>Kardex could not load. Check your connection and try again.</p>' +
+                '<button onclick="sessionStorage.removeItem(\'' + KEY + '\');location.reload()" ' +
+                'style="padding:.6rem 1.2rem;margin-top:1rem">Retry</button></div>';
+            });
+            return;
+          }
+          sessionStorage.setItem(KEY, '1');
+          var regs = navigator.serviceWorker
+            ? navigator.serviceWorker.getRegistrations()
+            : Promise.resolve([]);
+          regs
+            .then(function (list) {
+              return Promise.all(list.map(function (r) { return r.unregister(); }));
+            })
+            .then(function () {
+              return window.caches
+                ? caches.keys().then(function (keys) {
+                    return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                  })
+                : null;
+            })
+            .catch(function () {})
+            .then(function () { location.reload(); });
+        }
+        window.__kardexRecover = recover;
+        window.addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            if (
+              (t.tagName === 'SCRIPT' && t.type === 'module') ||
+              (t.tagName === 'LINK' && t.rel === 'stylesheet' && t.href.indexOf('/assets/') >= 0)
+            ) {
+              recover();
+            }
+          },
+          true
+        );
+        // A successful start clears the flag (see main.tsx)
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

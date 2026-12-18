@@ -129,6 +129,13 @@ export default defineConfig([
     },
   },
   {
+    name: 'Service worker',
+    files: ['src/sw.ts'],
+    languageOptions: {
+      globals: { ...globals.serviceworker },
+    },
+  },
+  {
     name: 'Node config',
     files: [
       '*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
