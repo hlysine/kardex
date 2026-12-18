@@ -1,11 +1,6 @@
-import { memo } from 'react';
 import Markdown from 'markdown-to-jsx';
 import './styledMarkdown.css';
 
-interface MarkdownProps {
-  children: string;
-}
-
-export default memo(function StyledMarkdown({ children }: MarkdownProps) {
+export default function StyledMarkdown({ children }: { children: string }) {
   return <Markdown className="markdown">{children}</Markdown>;
-});
+}

@@ -1,30 +1,76 @@
-# React + TypeScript + Vite
+# Kardex
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A patient and bed status tracker for ICU doctors. Each patient is a card that
+moves between tabs as their status changes. Kardex is an installable,
+offline-capable PWA, designed mobile-first.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Consults**: incoming referrals. Swipe right to admit, swipe left to reject.
+  Rejected consults collapse into an accordion at the bottom.
+- **In-house**: patients in the unit, sorted by bed. Cards show the days in
+  ICU, a planned discharge flag, free-text patient info and a task list. A
+  collapsible bed map at the top jumps to any bed. Swipe right to discharge.
+- **Discharged**: final disposition (stepped down, transferred, death). Swipe
+  left to readmit, swipe right to delete.
+- **Overview**: the bed equation (in-house − planned discharges + consults),
+  a bed map, and every outstanding task with a link to its card.
+- **Quick transfer**: move cards to another device with a QR code. Data is
+  end-to-end encrypted and expires after 10 minutes.
 
-## Expanding the ESLint configuration
+Flow actions show an undo toast. Patient data stays on the device in
+IndexedDB and leaves it only through quick transfer.
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+## Getting started
 
-- Configure the top-level `parserOptions` property like this:
+Requires [Bun](https://bun.sh).
 
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-  },
-}
+```sh
+bun install
+bun run dev      # dev server on all interfaces
+bun run build    # type-check and production build to dist/
+bun run preview  # serve the production build
+bun run lint     # ESLint + Prettier
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+### Configuration
+
+| Variable                | Purpose                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `VITE_TRANSFER_API_URL` | Base URL of the quick transfer service. Quick transfer is disabled when unset. |
+
+In development, `/transfer` is proxied to `http://localhost:3000`, so
+`VITE_TRANSFER_API_URL=/transfer` uses a transfer service running locally.
+
+The transfer service is a separate project. It stores a string with
+`POST {base}` (returning `{ id, expiresAt }`) and returns it with
+`GET {base}/{id}`.
+
+### App icons
+
+`public/logo.svg` is the source icon. After changing it, regenerate the PWA
+icons:
+
+```sh
+bun run generate-pwa-assets
+```
+
+## Deployment
+
+The build output in `dist/` is a static site. The host needs to:
+
+- serve `index.html` for unknown paths (SPA routing);
+- serve `index.html` and `sw.js` without caching;
+- ideally return 404 for missing files under `/assets/`, rather than
+  `index.html`.
+
+The service worker rejects updates that would cache a broken page, but a
+correctly configured host avoids those failed updates entirely.
+
+Quick transfer and the QR scanner need HTTPS. Encryption is refused, and
+nothing is uploaded, on insecure connections.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the project structure and
+conventions.

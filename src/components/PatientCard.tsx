@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   FaBed,
   FaCalendarAlt,
@@ -423,7 +423,7 @@ interface PatientCardProps {
   invalidBed?: boolean;
 }
 
-export default memo(function PatientCard({
+export default function PatientCard({
   card,
   invalidBed = false,
 }: PatientCardProps) {
@@ -524,4 +524,4 @@ export default memo(function PatientCard({
       )}
     </div>
   );
-});
+}
