@@ -1,3 +1,9 @@
+## 18/12/2026
+
+- Added end-to-end encryption for Quick Transfer
+- Added a QR code scanner for Quick Transfer links
+- Internal refactor
+
 ## 16/12/2026
 
 - Added a bed row and bed map for quick navigation
