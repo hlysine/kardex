@@ -2,6 +2,7 @@
 
 - Added end-to-end encryption for Quick Transfer
 - Added a QR code scanner for Quick Transfer links
+- Show outstanding task count on the Overview tab button
 - Internal refactor
 
 ## 16/12/2026

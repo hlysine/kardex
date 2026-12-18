@@ -17,6 +17,7 @@ import {
   cardsReady,
   consultCardsAtom,
   inhouseCardsAtom,
+  openTaskCountAtom,
   purgeOldCards,
 } from '../state/cards';
 import { needRefreshAtom } from '../state/pwa';
@@ -39,6 +40,10 @@ function Dock() {
     '/inhouse': {
       n: useAtomValue(inhouseCardsAtom).length,
       className: 'badge-primary',
+    },
+    '/overview': {
+      n: useAtomValue(openTaskCountAtom),
+      className: 'badge-neutral',
     },
   };
 
@@ -64,7 +69,7 @@ function Dock() {
             <span className="dock-label">{tab.name}</span>
             {tab.to === '/overview' && needRefresh && (
               <span
-                className="status status-warning size-2.5 absolute top-1.5 left-1/2 ml-2.5"
+                className="status status-warning size-2.5 absolute top-1.5 right-1/2 mr-3"
                 aria-label="Update available"
               />
             )}

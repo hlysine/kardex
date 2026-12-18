@@ -19,6 +19,7 @@ import {
   consultCardsAtom,
   dischargedCardsAtom,
   inhouseCardsAtom,
+  openTaskCountAtom,
   rejectedCardsAtom,
   toggleTask,
 } from '../state/cards';
@@ -140,7 +141,7 @@ function OverviewPage() {
     ...useAtomValue(dischargedCardsAtom),
     ...useAtomValue(rejectedCardsAtom),
   ].filter(c => openTasks(c).length > 0);
-  const taskCount = withTasks.reduce((n, c) => n + openTasks(c).length, 0);
+  const taskCount = useAtomValue(openTaskCountAtom);
 
   return (
     <CardPage>

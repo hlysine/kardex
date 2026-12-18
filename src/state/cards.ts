@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 import {
   generateId,
+  openTasks,
   type CardStatus,
   type PatientCard,
   type Task,
@@ -34,6 +35,10 @@ export const inhouseCardsAtom = withStatus('inhouse', sortInhouse);
 export const consultCardsAtom = withStatus('consult', sortConsults);
 export const rejectedCardsAtom = withStatus('rejected', sortRejected);
 export const dischargedCardsAtom = withStatus('discharged', sortDischarged);
+
+export const openTaskCountAtom = atom(get =>
+  get(cardsAtom).reduce((n, c) => n + openTasks(c).length, 0)
+);
 
 async function reload() {
   try {
