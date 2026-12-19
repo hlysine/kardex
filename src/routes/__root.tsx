@@ -6,7 +6,7 @@ import {
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 import { useAtomValue } from 'jotai';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FaCog } from 'react-icons/fa';
+import { FaArrowLeft, FaCog } from 'react-icons/fa';
 import { MdQrCodeScanner } from 'react-icons/md';
 import MouseDownLink from '../components/MouseDownLink';
 import PWAPrompt from '../components/PWAPrompt';
@@ -127,6 +127,7 @@ function ScanButton() {
 function Header() {
   const pathname = useRouterState({ select: s => s.location.pathname });
   if (!HEADER_ROUTES.some(r => pathname.startsWith(r))) return null;
+  const inSettings = pathname.startsWith('/settings');
   return (
     <nav className="navbar min-h-0 py-1 pt-[max(0.25rem,env(safe-area-inset-top))] bg-base-300 shadow-sm justify-between z-10">
       <MouseDownLink to="/" className="btn btn-ghost text-xl">
@@ -135,14 +136,19 @@ function Header() {
       </MouseDownLink>
       <div className="flex gap-1 items-center">
         <PWAPrompt />
-        {pathname.startsWith('/overview') && <ScanButton />}
+        {!pathname.startsWith('/import') && <ScanButton />}
         <ThemeToggle />
         <MouseDownLink
-          to="/settings"
+          to={inSettings ? '/overview' : '/settings'}
           className="btn btn-ghost btn-square"
-          aria-label="Settings"
+          aria-label={inSettings ? 'Back to Overview' : 'Settings'}
+          title={inSettings ? 'Back to Overview' : 'Settings'}
         >
-          <FaCog className="h-6 w-6" />
+          {inSettings ? (
+            <FaArrowLeft className="h-6 w-6" />
+          ) : (
+            <FaCog className="h-6 w-6" />
+          )}
         </MouseDownLink>
       </div>
     </nav>
