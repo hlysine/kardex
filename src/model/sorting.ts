@@ -5,11 +5,11 @@ function assignedAt(card: PatientCard) {
 }
 
 /**
- * Cards without a bed first, then pinned cards, then the rest, each by bed
+ * Pinned cards first, then cards without a bed, then the rest, each by bed
  * number. Within a bed clash, the latest assignment comes first.
  */
 export function sortInhouse(cards: PatientCard[]): PatientCard[] {
-  const rank = (c: PatientCard) => (c.bed === null ? 0 : c.pinned ? 1 : 2);
+  const rank = (c: PatientCard) => (c.pinned ? 0 : c.bed === null ? 1 : 2);
   return [...cards].sort(
     (a, b) =>
       rank(a) - rank(b) ||
